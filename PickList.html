@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YOKOHAMA · Verify OEM — Shipment Pick List</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<?!= include('Shared') ?>
+<style>
+/* เฉพาะหน้านี้ (ธีมหลักอยู่ใน Shared.html) */
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.kp div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow)}
+.kp b{display:block;font-size:1.5rem;line-height:1.1}
+.kp span{font-size:.78rem;color:var(--mut)}
+.kp .ok b{color:#059669}.kp .bad b{color:#dc2626}.kp .skip b{color:#6b7280}
+.cust{margin-bottom:16px}
+.cust-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+.cust-head h2{margin:0;font-size:1.15rem}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.74rem;font-weight:700;background:#f3f4f6;color:#374151}
+.pill.ok{background:var(--ok-bg);color:#047857}.pill.bad{background:var(--bad-bg);color:#b91c1c}.pill.warn{background:var(--warn-bg);color:#b45309}
+.cust.skipped{opacity:.8;background:#f3f4f6}
+.ord{margin:12px 0 6px;font-weight:700;font-size:.9rem}
+.ord small{font-weight:500;color:var(--mut);margin-left:6px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table.pk{border-collapse:collapse;width:100%;table-layout:fixed;font-size:.84rem}
+table.pk th,table.pk td{padding:8px 10px;vertical-align:top;overflow:hidden;text-overflow:ellipsis}
+table.pk th{background:#f6f5f3;text-align:left;font-size:.74rem;color:var(--mut);letter-spacing:.03em;white-space:nowrap;border-bottom:1px solid var(--line)}
+table.pk td{border-top:1px solid var(--line)}
+table.pk tr.bad td:first-child{box-shadow:inset 3px 0 0 #dc2626}
+table.pk tr.warn td:first-child{box-shadow:inset 3px 0 0 #d97706}
+table.pk tr.ok td:first-child{box-shadow:inset 3px 0 0 #059669}
+table.pk td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.pk col.c-trip{width:14%}
+table.pk col.c-dock{width:8%}
+table.pk col.c-dest{width:14%}
+table.pk col.c-truck{width:12%}
+table.pk col.c-seal{width:10%}
+table.pk col.c-fwd{width:10%}
+table.pk col.c-plan{width:8%}
+table.pk col.c-pick{width:8%}
+table.pk col.c-st{width:16%}
+.plant-head{display:flex;align-items:center;gap:8px;margin:14px 0 8px;padding:8px 12px;background:linear-gradient(90deg,rgba(200,16,46,.06),transparent);border-radius:10px;border-left:3px solid var(--y)}
+.plant-head h3{margin:0;font-size:1rem;font-weight:700}
+.top-actions{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.sub2{display:block;font-size:.72rem;color:var(--mut)}
+.diff{display:block;font-size:.72rem;color:#b91c1c;font-weight:600}
+.why{background:#fffbeb;color:#92400e;font-size:.8rem;padding:6px 10px}
+tr.bad+tr.why{background:#fef2f2;color:#991b1b}
+.st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:700;white-space:nowrap}
+.st.ok{background:var(--ok-bg);color:#047857}.st.warn{background:var(--warn-bg);color:#b45309}.st.bad{background:var(--bad-bg);color:#b91c1c}
+.fbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+
+.page-next{position:sticky;bottom:0;z-index:20;margin:18px -8px 0;padding:14px 16px;background:rgba(255,255,255,.95);border-top:1px solid rgba(20,20,20,.1);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-end;box-shadow:0 -6px 20px rgba(20,20,20,.06)}
+.page-next .hint-next{margin-right:auto;font-size:.85rem;color:#6b7280}
+</style>
+</head>
+<body>
+<div class="main">
+  <div class="top">
+    <div>
+      <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+      <h1>Shipment Pick List</h1>
+      <p class="sub">อัปโหลด Pick List รวมทุกลูกค้าในครั้งเดียว ระบบเทียบกับแผนของทุกลูกค้าที่มีงานในวันนั้นให้เอง</p>
+    </div>
+    <div class="top-actions">
+      <div>
+        <label class="lbl" for="dt">วันที่ตรวจ (Due Date)</label>
+        <input id="dt" type="date" style="min-width:160px">
+      </div>
+      <button id="b2" class="btn" type="button">เทียบใหม่</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <div>
+      <label class="lbl">ไฟล์ Shipment Pick List (ได้หลายไฟล์)</label>
+      <div id="d1" class="drop">ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือก<small>รองรับ PDF · JPG · PNG</small></div>
+      <input id="f1" type="file" multiple accept="image/*,application/pdf" style="display:none">
+    </div>
+    <div id="l1"></div>
+    <div id="p1" style="display:none"><div class="prog"><i id="p1b"></i></div><p class="prog-lab" id="p1t"></p></div>
+    <div class="row" style="margin-top:10px">
+      <button id="b1" class="btn y big" disabled>อ่านและเทียบกับแผน (ทุกลูกค้า)</button>
+    </div>
+  </div>
+
+  <div id="out"></div>
+</div>
+<input id="fr" type="file" accept="image/*,application/pdf" style="display:none">
+
+<?!= include('UploadLib') ?>
+<script>
+(function(){
+'use strict';
+var TH={PASS:'ผ่าน',QTY_MISMATCH:'จำนวนไม่ตรง',DATETIME_MISMATCH:'วัน/เวลาไม่ตรง',FIELD_MISMATCH:'ข้อมูลไม่ตรง',INCOMPLETE_DATA:'ข้อมูลไม่ครบ',PLAN_INCOMPLETE:'แผนไม่สมบูรณ์',NO_PICKLIST:'ไม่มี Pick List',NOT_IN_PLAN:'ไม่อยู่ในแผน'};
+var WARN={NO_PICKLIST:1,PLAN_INCOMPLETE:1,INCOMPLETE_DATA:1};
+var P={filter:'ALL',data:null,stored:false};
+
+function cls(st){return st==='PASS'?'ok':(WARN[st]?'warn':'bad')}
+function nz(v){return String(v==null?'':v).toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function sameTruck(a,b){a=nz(a);b=nz(b);if(!a||!b||a===b)return true;var x=a.replace(/[A-Z]+$/,''),y=b.replace(/[A-Z]+$/,'');return x.length>=5&&x===y}
+function sameSeal(a,b){a=nz(a);b=nz(b);if(!a||!b||a===b)return true;
+  if(/^\d+$/.test(a)&&/^\d+$/.test(b)){if(String(Number(a))===String(Number(b)))return true;
+    var lo=a.length<=b.length?a:b,hi=a.length<=b.length?b:a;return lo.length>=5&&hi.indexOf(lo)===0&&hi.length-lo.length<=1}
+  return false}
+function sameFwd(a,b){a=nz(a);b=nz(b);if(!a||!b||a===b)return true;if(a.indexOf(b)>=0||b.indexOf(a)>=0)return true;
+  return (a==='CEVA'||a==='CTEVA')&&(b==='CEVA'||b==='CTEVA')}
+function cell(td,plan,pick,same,label){
+  td.appendChild(document.createTextNode(plan||'—'));
+  if(pick&&!same(plan,pick)){var d=el('span','diff','Pick: '+pick);td.appendChild(d)}
+  else if(!plan&&pick){td.appendChild(el('span','sub2','Pick: '+pick))}
+}
+function tripLabel(r){
+  if(r.invoice)return r.invoice+(r.inTrip!==''&&r.inTrip!=null?'-'+r.inTrip:'');
+  return r.key||'—';
+}
+
+function render(){
+  var d=P.data,o=$('out');o.textContent='';if(!d)return;
+  var t=d.totals||{};
+  if(P.stored)o.appendChild(el('div','banner ok','แสดงรายการที่บันทึกไว้ของวันที่ '+$('dt').value+' — อัปโหลดไฟล์เพิ่ม หรือกด "เทียบใหม่" เพื่ออัปเดตผล'));
+  var k=el('div','kp');
+  [['','ลูกค้าที่เทียบ',t.customers],['','เที่ยว/รายการ',t.trips],['ok','ผ่าน',t.pass],['bad','ไม่ผ่าน',t.fail],['skip','ลูกค้าที่ข้าม',t.skipped]].forEach(function(x){
+    var c=el('div',x[0]);c.appendChild(el('b','',x[2]||0));c.appendChild(el('span','',x[1]));k.appendChild(c)});
+  o.appendChild(k);
+
+  var fb=el('div','fbar');
+  [['ALL','ทั้งหมด'],['FAIL','เฉพาะที่ต้องแก้ไข']].forEach(function(x){
+    var b=el('button','chip'+(P.filter===x[0]?' on':''),x[1]);
+    b.addEventListener('click',function(){P.filter=x[0];render()});fb.appendChild(b)});
+  o.appendChild(fb);
+
+  function makeTable(rows){
+    var wrap=el('div','tw'),tb=document.createElement('table');tb.className='pk';
+    var cg=document.createElement('colgroup');
+    ['c-trip','c-dock','c-dest','c-truck','c-seal','c-fwd','c-plan','c-pick','c-st'].forEach(function(c){
+      var col=document.createElement('col');col.className=c;cg.appendChild(col)});
+    tb.appendChild(cg);
+    var hd=document.createElement('tr');
+    ['เที่ยว / Invoice','Dock','ปลายทาง','ทะเบียน','Seal','Forwarder','แผน','Pick List','สถานะ'].forEach(function(x,i){
+      var th=document.createElement('th');th.textContent=x;if(i===6||i===7)th.style.textAlign='right';hd.appendChild(th)});
+    tb.appendChild(hd);
+    rows.forEach(function(r){
+      var tr=document.createElement('tr');tr.className=cls(r.status);
+      var td=document.createElement('td');td.appendChild(document.createTextNode(tripLabel(r)));
+      if(r.time)td.appendChild(el('span','sub2','เวลา '+r.time));tr.appendChild(td);
+      td=document.createElement('td');td.textContent=r.dock||'—';tr.appendChild(td);
+      td=document.createElement('td');td.textContent=r.dest||'—';tr.appendChild(td);
+      td=document.createElement('td');cell(td,r.truck,r.pickTruck,sameTruck);tr.appendChild(td);
+      td=document.createElement('td');cell(td,r.seal,r.pickSeal,sameSeal);tr.appendChild(td);
+      td=document.createElement('td');cell(td,r.forwarder,r.pickForwarder,sameFwd);tr.appendChild(td);
+      td=document.createElement('td');td.className='num';td.textContent=(r.planQty===''||r.planQty==null)?'—':r.planQty;tr.appendChild(td);
+      td=document.createElement('td');td.className='num';td.textContent=(r.pickQty===''||r.pickQty==null)?'—':r.pickQty;tr.appendChild(td);
+      td=document.createElement('td');td.appendChild(el('span','st '+cls(r.status),TH[r.status]||r.status));tr.appendChild(td);
+      tb.appendChild(tr);
+      if(r.status!=='PASS'&&r.reason){
+        var rr=document.createElement('tr');rr.className='why';var tc=document.createElement('td');tc.colSpan=9;tc.className='why';tc.textContent=r.reason;rr.appendChild(tc);tb.appendChild(rr)}
+    });
+    wrap.appendChild(tb);return wrap;
+  }
+
+  (d.customers||[]).forEach(function(c){
+    var box=el('div','box cust'+(c.skipped?' skipped':''));
+    var h=el('div','cust-head');h.appendChild(el('h2','',c.customer));
+    if(c.skipped){
+      h.appendChild(el('span','pill','ข้าม'));box.appendChild(h);
+      box.appendChild(el('div','sub','ข้ามการเทียบ — '+c.skipReason+' · แผน '+c.planRows+' แถว · '+c.orderCount+' Order'));
+      o.appendChild(box);return;
+    }
+    var s=c.summary;
+    h.appendChild(el('span','pill',c.orderCount+' Order'));
+    h.appendChild(el('span','pill ok','ผ่าน '+s.pass));
+    h.appendChild(el('span','pill '+(s.fail?'bad':''),'ไม่ผ่าน '+s.fail));
+    box.appendChild(h);
+    var shown=0;
+    var plantList = (c.plants && c.plants.length) ? c.plants : null;
+    if(plantList){
+      plantList.forEach(function(pl){
+        var plantShown=0;
+        var ph=el('div','plant-head');
+        ph.appendChild(el('h3','',pl.plant||'—'));
+        box.appendChild(ph);
+        (pl.orders||[]).forEach(function(ord){
+          var rows=ord.rows.filter(function(r){return P.filter==='ALL'||r.status!=='PASS'});
+          if(!rows.length)return;plantShown++;shown++;
+          var oh=el('div','ord','Order '+(ord.orderNo||'(ไม่อยู่ในแผน)'));
+          if(ord.orderKey)oh.appendChild(el('small','',ord.orderKey));
+          box.appendChild(oh);
+          box.appendChild(makeTable(rows));
+        });
+        if(!plantShown && P.filter!=='ALL') ph.style.display='none';
+      });
+    } else {
+      (c.orders||[]).forEach(function(ord){
+        var rows=ord.rows.filter(function(r){return P.filter==='ALL'||r.status!=='PASS'});
+        if(!rows.length)return;shown++;
+        var oh=el('div','ord','Order '+(ord.orderNo||'(ไม่อยู่ในแผน)'));
+        if(ord.orderKey)oh.appendChild(el('small','',ord.orderKey));
+        box.appendChild(oh);
+        box.appendChild(makeTable(rows));
+      });
+    }
+    if(!shown)box.appendChild(el('div','sub',P.filter==='ALL'?'ไม่มีรายการ':'ไม่มีรายการที่ต้องแก้ไข'));
+    o.appendChild(box);
+  });
+
+  if(d.notInPlan&&d.notInPlan.length){
+    var nb=el('div','box');nb.appendChild(el('h2','','Pick List ที่ไม่พบ Invoice ในแผนของวันนี้ ('+d.notInPlan.length+')'));
+    var tw=el('div','tw'),tt=document.createElement('table');tt.className='pk';tt.style.minWidth='500px';
+    var h2=document.createElement('tr');['Invoice','ลูกค้า (จาก Pick List)','ปลายทาง','จำนวน'].forEach(function(x){var th=document.createElement('th');th.textContent=x;h2.appendChild(th)});tt.appendChild(h2);
+    d.notInPlan.forEach(function(x){var tr=document.createElement('tr');tr.className='warn';
+      [x.invoice,x.customer||'—',x.dest||'—',x.qty===''?'—':x.qty].forEach(function(v){var td=document.createElement('td');td.textContent=v;tr.appendChild(td)});tt.appendChild(tr)});
+    tw.appendChild(tt);nb.appendChild(tw);o.appendChild(nb);
+  }
+
+  var acts=el('div','page-next');
+  var hint=el('div','hint-next','ขั้นตอนถัดไป — อัปโหลดเอกสารลูกค้า');acts.appendChild(hint);
+  var a=el('a','btn y big','Delivery Document →');a.style.textDecoration='none';a.href=(window.APP_URL||location.href.split('?')[0])+'?page=docs';a.target='_top';
+  acts.appendChild(a);o.appendChild(acts);
+
+}
+
+function announce(d){
+  var lines=[],bad=0,hard=false;
+  function add(t,soft){bad++;if(!soft)hard=true;if(lines.length<12)lines.push(t)}
+  (d.files||[]).forEach(function(x){if(x.status!=='OK')add('อ่านไม่ได้: '+(x.name||'ไฟล์')+((x.warnings||[]).length?' — '+x.warnings.slice(0,2).join(' · '):''))});
+  (d.customers||[]).forEach(function(c){
+    if(c.skipped){if(/เทียบไม่สำเร็จ/.test(c.skipReason||''))add(c.customer+': '+c.skipReason);return}
+    (c.orders||[]).forEach(function(o){(o.rows||[]).forEach(function(r){
+      if(r.status==='PASS')return;
+      add(c.customer+' · '+tripLabel(r)+(r.dock?' · Dock '+r.dock:'')+' — '+(TH[r.status]||r.status)+(r.reason?': '+r.reason:''),!!WARN[r.status])})});
+  });
+  (d.notInPlan||[]).forEach(function(x){add('Invoice '+x.invoice+' ('+(x.customer||'ไม่ทราบลูกค้า')+') อยู่ใน Pick List แต่ไม่พบในแผนของวันนี้')});
+  if(!bad)return;
+  if(bad>lines.length)lines.push('… และอีก '+(bad-lines.length)+' รายการ (ดูทั้งหมดในตารางด้านล่าง)');
+  oemAlertBox('พบรายการที่ไม่ตรง '+bad+' รายการ',lines,{tone:hard?'bad':'warn',message:'ตรวจที่แผนหรือ Pick List แล้วอัปโหลดใหม่ / กด "เทียบใหม่"'});
+}
+function submit(files){
+  return srv('submitPickListAll',[TOKEN,{date:$('dt').value,batchId:S.batch,files:files}]).then(function(r){
+    if(!r||!r.ok)throw new Error((r&&r.error)||'เทียบไม่สำเร็จ');
+    return r});
+}
+function finish(r,f){
+  (r.files||[]).forEach(function(x,k){var it=f[k];if(!it)return;
+    if(x.status==='OK'){it.st='OK';it.sent=true;it.warn=(x.warnings&&x.warnings.length)?'มีคำเตือน '+x.warnings.length:''}
+    else{it.st='UNREADABLE';it.err=(x.warnings||[]).join(' · ')||'อ่านไม่ได้'}});
+  P.data=r;P.stored=false;P.filter='ALL';try{sessionStorage.setItem('oemDate',r.date)}catch(e){}render();
+  try{$('out').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
+  announce(r);
+}
+function setBusy(on,msg){S.busy=on;$('b1').disabled=on||!S.p.length;$('b2').disabled=on;
+  if(msg)$('b1').textContent=msg;else $('b1').textContent='อ่านและเทียบกับแผน (ทุกลูกค้า)'}
+
+function runAll(){
+  if(S.busy)return;
+  if(!S.p.length){alert('ยังไม่ได้เลือกไฟล์ Pick List');return}
+  if(!$('dt').value){alert('กรุณาเลือกวันที่ตรวจ');return}
+  setBusy(true,'กำลังอ่าน Pick List…');
+  var todo=S.p.filter(function(it){return !it.sent&&!it.text}),done=0,total=todo.length||S.p.length;
+  progInit('p1',true);setProg('p1',0,Math.max(total,1),'');
+  var seq=Promise.resolve();
+  S.p.forEach(function(it){seq=seq.then(function(){
+    if(it.sent||it.text){done++;setProg('p1',done,total,it.file.name);return}
+    showList($('l1'),S.p,rp);setProg('p1',done,total,it.file.name);
+    return ocr(it,'PICKLIST').then(function(){done++;setProg('p1',done,total,it.file.name);showList($('l1'),S.p,rp)});
+  })});
+  seq.then(function(){
+    var f=S.p.filter(function(i){return i.text&&!i.sent});
+    $('b1').textContent='กำลังบันทึกและเทียบทุกลูกค้า…';
+    setCheck('p1','run','กำลังบันทึกและเทียบทุกลูกค้า');
+    return submit(f.map(function(i){return{name:i.file.name,text:i.text,textFileId:i.textFileId||''}})).then(function(r){setCheck('p1','done');finish(r,f)});
+  }).catch(function(e){pinFail(e);oemAlertBox('ทำรายการไม่สำเร็จ',e.message||String(e))})
+  .then(function(){setBusy(false);showList($('l1'),S.p,rp);progEnd('p1')});
+}
+function rematch(){
+  if(S.busy)return;if(!$('dt').value){alert('กรุณาเลือกวันที่ตรวจ');return}
+  setBusy(true);$('b2').textContent='กำลังเทียบ…';
+  progInit('p1',false);setCheck('p1','run','กำลังเทียบใหม่จาก Pick List ที่บันทึกไว้');
+  submit([]).then(function(r){setCheck('p1','done');finish(r,[])}).catch(function(e){pinFail(e);oemAlertBox('ทำรายการไม่สำเร็จ',e.message||String(e))})
+  .then(function(){setBusy(false);progEnd('p1');$('b2').textContent='เทียบใหม่จาก Pick List ที่บันทึกไว้'});
+}
+function rp(i){var fr=$('fr');fr.onchange=function(){if(fr.files[0]){S.p[i]={file:fr.files[0],st:'WAIT',text:'',err:'',warn:'',sent:false};fr.value='';runAll()}};fr.click()}
+
+/* เปิดรายการที่มีอยู่แล้วของวันที่เลือก (อ่านอย่างเดียว) */
+function loadDay(){
+  var d=$('dt').value;if(!d)return;
+  var o=$('out');o.textContent='';o.appendChild(el('div','sub','กำลังโหลดรายการของวันที่ '+d+'…'));
+  srv('getPickListDay',[TOKEN,{date:d}]).then(function(r){
+    if($('dt').value!==d||S.busy||P.data)return;   /* เปลี่ยนวัน/กำลังอัปโหลด/มีผลใหม่แล้ว — ทิ้งผลเก่า */
+    if(!r||!r.ok)throw new Error((r&&r.error)||'โหลดรายการไม่สำเร็จ');
+    if(r.empty){o.textContent='';o.appendChild(el('div','sub',r.message||'ยังไม่มี Pick List ของวันนี้'));return}
+    P.data=r;P.stored=true;P.filter='ALL';render();
+  }).catch(function(e){pinFail(e);if($('dt').value===d){o.textContent='';o.appendChild(el('div','banner warn',(e&&e.message)||String(e)))}});
+}
+function pad(n){return(n<10?'0':'')+n}
+if(!requireSession())return;
+var q='';try{q=sessionStorage.getItem('oemDate')||''}catch(e){}
+var n=new Date();$('dt').value=q||(n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate()));
+drop($('d1'),$('f1'),function(fs){if(!fs.length)return;addFiles('p',fs);showList($('l1'),S.p,rp);$('b1').disabled=false});
+$('b1').addEventListener('click',runAll);$('b2').addEventListener('click',rematch);
+$('dt').addEventListener('change',function(){try{sessionStorage.setItem('oemDate',$('dt').value)}catch(e){}S.p=[];$('l1').textContent='';$('out').textContent='';progReset('p1');P.data=null;P.stored=false;$('b1').disabled=true;loadDay()});
+srv('getAppUrl',[]).then(function(u){APP_URL=u||location.href.split('?')[0];buildSideNav('picklist',USER,APP_URL)})
+ .catch(function(){buildSideNav('picklist',USER,'')}).then(loadDay);
+})();
+</script>
+</body>
+</html>

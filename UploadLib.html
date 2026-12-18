@@ -1,0 +1,253 @@
+<!-- UploadLib.html: ตัวช่วยอัปโหลด/แปลงภาพ/OCR/อ่าน PDF ที่ใช้ร่วมกันหน้า Pick List และเอกสารจัดส่ง
+     ใช้: <?!= include('UploadLib') ?> หลัง Shared. ต้องมี <input id="fr" type="file" hidden> ถ้าใช้ปุ่มอัปโหลดใหม่ -->
+<style>
+.pgs{margin:8px 0 12px}.pgs-h{font-weight:700;font-size:.9rem}.pgs-m .prog{margin:4px 0}
+.prog.ind>i{width:35%!important;transition:none;animation:pg-ind 1.1s ease-in-out infinite alternate}
+@keyframes pg-ind{from{margin-left:0}to{margin-left:65%}}
+.prog.bad>i{background:#dc2626!important}
+@media (prefers-reduced-motion:reduce){.prog.ind>i{animation:none;width:100%!important}}
+</style>
+<script>
+var TOKEN='', USER=null, APP_URL='';
+try{TOKEN=sessionStorage.getItem('oemToken')||'';USER=JSON.parse(sessionStorage.getItem('oemUser')||'null')}catch(e){}
+function goLogin(){try{sessionStorage.clear()}catch(e){}location.href=(APP_URL||location.href.split('?')[0])}
+function requireSession(){
+  if(!TOKEN||!USER){location.href=location.href.split('?')[0];return false}
+  if(String(USER.role).toUpperCase()==='VIEWER'){location.href=(APP_URL||location.href.split('?')[0])+'?page=dash';return false}
+  return true;
+}
+function pinFail(e){if(e&&(e.auth||/เข้าสู่ระบบใหม่|เซสชันหมดอายุ/.test(String(e.message||e)))){goLogin()}}
+function drop(box,input,cb){box.setAttribute('tabindex','0');box.setAttribute('role','button');if(!box.getAttribute('aria-label'))box.setAttribute('aria-label','เลือกไฟล์เพื่ออัปโหลด');
+ box.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();input.click()}});
+ box.addEventListener('click',function(){input.click()});input.addEventListener('change',function(){cb(input.files);input.value=''});
+ ['dragenter','dragover'].forEach(function(e){box.addEventListener(e,function(v){v.preventDefault();box.classList.add('over')})});
+ ['dragleave','drop'].forEach(function(e){box.addEventListener(e,function(v){v.preventDefault();box.classList.remove('over')})});
+ box.addEventListener('drop',function(v){cb(v.dataTransfer.files)})}
+var $=function(i){return document.getElementById(i)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!==null)e.textContent=x;return e}
+function srv(fn,args){return new Promise(function(ok,no){var r=google.script.run.withSuccessHandler(function(x){if(window.oemAuthExpired&&oemAuthExpired(x))return;ok(x)}).withFailureHandler(function(e){no(new Error(e&&e.message||e))});r[fn].apply(r,args)})}
+function pad(n){return(n<10?'0':'')+n}
+var S={cust:'',batch:'B'+Date.now().toString(36).toUpperCase(),p:[],d:[],busy:false};
+var LBL={WAIT:'รอคิว',BUSY:'กำลังทำ…',OK:'เรียบร้อย',UNREADABLE:'อ่านไม่ได้'};
+
+function mimeOf(f){var m=(f.type||'').toLowerCase();if(m==='image/jpg')m='image/jpeg';if(m)return m;
+ var x=/\.(\w+)$/.exec(f.name||'');return x?({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',pdf:'application/pdf',webp:'image/webp'}[x[1].toLowerCase()]||''):''}
+/**
+ * ปรับรูปก่อนแปลงภาพ: ขาวดำ + ยืดคอนทราสต์อัตโนมัติ (percentile 2–98%)
+ * ช่วยทั้งป้ายไทย/อังกฤษที่แสงไม่สม่ำเสมอ หรือพื้นหลังเทา
+ */
+function enhanceCanvas_(g,w,h){
+ try{
+  var img=g.getImageData(0,0,w,h),d=img.data,n=d.length,px=n/4;
+  var hist=new Array(256);for(var i=0;i<256;i++)hist[i]=0;
+  var gray=new Uint8Array(px);
+  for(var i=0,p=0;i<n;i+=4,p++){
+   var y=Math.round(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]);
+   gray[p]=y;hist[y]++;
+  }
+  var lo=0,hi=255,acc=0,loT=px*0.02,hiT=px*0.98;
+  for(var i=0;i<256;i++){acc+=hist[i];if(acc>=loT){lo=i;break}}
+  acc=0;
+  for(var i=0;i<256;i++){acc+=hist[i];if(acc>=hiT){hi=i;break}}
+  if(hi<=lo){lo=0;hi=255}
+  var scale=255/(hi-lo);
+  // แผนที่โทน: ยืดช่วง + ดัน midtone เล็กน้อยให้ตัวอักษรคม
+  for(var i=0,p=0;i<n;i+=4,p++){
+   var v=(gray[p]-lo)*scale;
+   if(v<0)v=0;if(v>255)v=255;
+   // S-curve เบา ๆ
+   var x=v/255;v=Math.round((x*x*(3-2*x))*255);
+   d[i]=d[i+1]=d[i+2]=v;
+  }
+  g.putImageData(img,0,0);
+ }catch(e){}
+}
+function toJpeg(f,maxSide,quality){maxSide=maxSide||2800;quality=quality||0.93;
+ var u=URL.createObjectURL(f);return new Promise(function(ok,no){var im=new Image();
+ im.onload=function(){var s=Math.min(1,maxSide/Math.max(im.width,im.height));
+  var c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));
+  var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(im,0,0,c.width,c.height);
+  if(c.width*c.height<=4000*4000)enhanceCanvas_(g,c.width,c.height);
+  URL.revokeObjectURL(u);
+  c.toBlob(function(b){b?ok(b):no(new Error('แปลงรูปไม่สำเร็จ'))},'image/jpeg',quality)};
+ im.onerror=function(){URL.revokeObjectURL(u);no(new Error('เปิดรูปนี้ไม่ได้'))};im.src=u})}
+function prep(f){var m=mimeOf(f);
+ if(/heic|heif/.test(m))return Promise.reject(new Error('HEIC ใช้ไม่ได้ — แปลงเป็น JPG ก่อน'));
+ if(m==='application/pdf')return Promise.resolve({blob:f,mime:m,name:f.name});
+ if(/^image\//.test(m)){
+  return toJpeg(f,2800,0.93).then(function(b){return{blob:b,mime:'image/jpeg',name:f.name.replace(/\.[^.]+$/,'')+'.jpg'}});
+ }
+ return Promise.reject(new Error('ชนิดไฟล์ไม่รองรับ'));
+}
+function b64(b){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1]||'')};r.onerror=function(){no(new Error('อ่านไฟล์ไม่ได้'))};r.readAsDataURL(b)})}
+/* ===== แถบความคืบหน้า 2 ขั้น: ① อ่านข้อมูล (แปลงไฟล์/OCR ทีละไฟล์) ② ตรวจสอบข้อมูล (บันทึก+เทียบกับแผนที่เซิร์ฟเวอร์) =====
+   progInit(id,withRead) เริ่มรอบใหม่ · setProg(id,cur,total,name) ขั้น ① · setCheck(id,'run'|'done'|'fail') ขั้น ② · progEnd(id) ปิดรอบ */
+function progPart_(id,k,title){
+ var wrap=$(id);if(!wrap)return null;
+ if(wrap.getAttribute('data-dual')!=='1'){wrap.textContent='';wrap.setAttribute('data-dual','1')}
+ var b=$(id+'_'+k);
+ if(!b){b=el('div','pgs');b.id=id+'_'+k;b.appendChild(el('div','pgs-h',title));var m=el('div','pgs-m');m.id=id+'_'+k+'m';b.appendChild(m);wrap.appendChild(b)}
+ return b}
+function progInit(id,withRead){
+ var wrap=$(id);if(!wrap)return;
+ var r=progPart_(id,'r','① อ่านข้อมูล'),c=progPart_(id,'c','② ตรวจสอบข้อมูล');
+ wrap.style.display='';r.style.display=withRead?'':'none';
+ oemProgress($(id+'_rm'),0,withRead?'รอเริ่มอ่านไฟล์':'');
+ stopTimer_(id);setCheck(id,'idle')}
+function setProg(id,cur,total,name){
+ var wrap=$(id);if(!wrap)return;
+ if(total<=0)return;
+ progPart_(id,'r','① อ่านข้อมูล');if(!$(id+'_c'))progPart_(id,'c','② ตรวจสอบข้อมูล');
+ wrap.style.display='';
+ oemProgress($(id+'_rm'),Math.min(cur,total)/total*100,cur>=total?('อ่านครบ '+total+' ไฟล์'):('กำลังอ่านไฟล์ '+cur+' / '+total+(name?' — '+name:'')))}
+var _ptimer={};
+function stopTimer_(id){if(_ptimer[id]){clearInterval(_ptimer[id]);_ptimer[id]=null}}
+function setCheck(id,state,msg){
+ var m=$(id+'_cm');if(!m){progPart_(id,'c','② ตรวจสอบข้อมูล');m=$(id+'_cm')}
+ var c=$(id+'_c');c.setAttribute('data-st',state);$(id).style.display='';
+ stopTimer_(id);
+ if(state==='idle'){oemProgress(m,0,'รอขั้นอ่านข้อมูลเสร็จ');var p0=m.querySelector('.prog');if(p0)p0.classList.remove('ind','bad');return}
+ var p=m.querySelector('.prog');
+ if(state==='run'){
+  var t0=Date.now();
+  var tick=function(){oemProgress(m,0,(msg||'กำลังบันทึกและเทียบกับแผน')+' — '+Math.round((Date.now()-t0)/1000)+' วินาที');var q=m.querySelector('.prog');if(q){q.classList.add('ind');q.classList.remove('bad');q.removeAttribute('aria-valuenow')}var pc=m.querySelector('.prog-pct');if(pc)pc.textContent='…'};
+  tick();_ptimer[id]=setInterval(tick,1000);return}
+ oemProgress(m,state==='done'?100:100,state==='done'?(msg||'ตรวจสอบเสร็จแล้ว'):(msg||'ตรวจสอบไม่สำเร็จ'));
+ p=m.querySelector('.prog');if(p){p.classList.remove('ind');p.classList.toggle('bad',state==='fail')}}
+function progReset(id){var w=$(id);if(!w)return;stopTimer_(id);w.style.display='none';w.textContent='';w.removeAttribute('data-dual')}
+function progEnd(id){var c=$(id+'_c');if(c&&c.getAttribute('data-st')==='run')setCheck(id,'fail')}
+
+function showList(box,items,retry){box.textContent='';
+ if(!items.length)return;
+ box.className='flist';
+ items.forEach(function(it,i){
+  var r=el('div','fi');
+  var name=el('div','fn',it.file.name);
+  if(it.warn){var w=el('span','muted','');w.style.fontSize='.75rem';w.style.marginLeft='6px';w.textContent=' · '+it.warn;name.appendChild(w)}
+  r.appendChild(name);
+  var side=el('div','row');
+  side.appendChild(el('span','fst '+it.st,LBL[it.st]||it.st));
+  if(it.st==='UNREADABLE'&&!S.busy){
+    var b=el('button','chip','อัปโหลดใหม่');b.style.padding='4px 10px';
+    b.addEventListener('click',function(){retry(i)});side.appendChild(b);
+  }
+  r.appendChild(side);
+  box.appendChild(r);
+  if(it.err){var er=el('div','muted',it.err);er.style.margin='0 0 8px 4px';er.style.color='#9f1239';box.appendChild(er)}
+ })}
+/** เพิ่มไฟล์เข้าคิว (append) — ไม่ทับรายการเดิม เพื่อให้ลาก/เลือกทีละไฟล์ได้ */
+function addFiles(list,files){
+  if(!S[list])S[list]=[];
+  var arr=Array.prototype.slice.call(files||[]);
+  arr.forEach(function(f){
+    if(!f)return;
+    // กันชื่อซ้ำที่ยังอยู่ในคิว (ยังไม่ส่ง) — อนุญาตซ้ำได้ถ้าส่งไปแล้ว
+    var dup=S[list].some(function(it){return !it.sent&&it.file&&it.file.name===f.name&&it.file.size===f.size});
+    if(dup)return;
+    S[list].push({file:f,st:'WAIT',text:'',err:'',warn:'',sent:false});
+  });
+}
+/* ---- อ่านข้อความจาก PDF ดิจิทัลในเบราว์เซอร์ (pdf.js) ----
+   ทำไม: การแปลง PDF->Doc ของ Drive เรียงข้อความสลับ/ตัดคำ ทำให้ Invoice/ทะเบียน/Seal ของหน้าติดกันปนกัน
+   วิธีนี้ได้ลำดับบรรทัดตามหน้ากระดาษจริง + มีตัวคั่นหน้า (<<<PAGE>>>) ถ้าใช้ไม่ได้จะถอยไปใช้ OCR ฝั่งเซิร์ฟเวอร์เหมือนเดิม */
+var PDFJS_SRC=[
+ ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'],
+ ['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js']];
+var _pdfjsP=null;
+function loadPdfJs(){
+ if(_pdfjsP)return _pdfjsP;
+ _pdfjsP=new Promise(function(ok,no){
+  var i=0;
+  function done(k){window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_SRC[k][1];ok(window.pdfjsLib)}
+  function next(){
+   if(window.pdfjsLib){done(Math.min(i,PDFJS_SRC.length-1));return}
+   if(i>=PDFJS_SRC.length){no(new Error('โหลด pdf.js ไม่ได้'));return}
+   var k=i++,sc=document.createElement('script');sc.src=PDFJS_SRC[k][0];
+   sc.onload=function(){window.pdfjsLib?done(k):next()};sc.onerror=function(){next()};
+   document.head.appendChild(sc)}
+  next()});
+ _pdfjsP.catch(function(){_pdfjsP=null});
+ return _pdfjsP}
+function pdfItemsToLines(items,vt,U){
+ var it=[],i,x;
+ for(i=0;i<items.length;i++){x=items[i];
+  if(!x||typeof x.str!=='string'||!x.str.trim())continue;
+  var t=(vt&&U)?U.transform(vt,x.transform):x.transform; /* ใช้พิกัดหลังหมุนหน้า (PDF นี้เป็น /Rotate 90) */
+  var h=Math.sqrt(t[2]*t[2]+t[3]*t[3])||x.height||8;
+  it.push({s:x.str,x:t[4],y:t[5],w:x.width||0,h:h})}
+ it.sort(function(a,b){return a.y-b.y||a.x-b.x});
+ var lines=[],cur=null;
+ it.forEach(function(p){
+  if(cur&&Math.abs(p.y-cur.y)<=Math.max(2,cur.h*0.45)){cur.items.push(p)}
+  else{cur={y:p.y,h:p.h,items:[p]};lines.push(cur)}});
+ return lines.map(function(L){
+  L.items.sort(function(a,b){return a.x-b.x});
+  var out='',prevEnd=null;
+  L.items.forEach(function(p){
+   if(prevEnd!==null){var gap=p.x-prevEnd;
+    if(gap>L.h*0.18||(!/\s$/.test(out)&&!/^\s/.test(p.s)&&gap>0.8))out+=' ';
+    if(gap>L.h*2.5)out+=' ';}
+   out+=p.s;prevEnd=p.x+p.w});
+  return out.replace(/[ \t]+/g,' ').trim()
+ }).filter(function(l){return l!==''});
+}
+function pdfExtractText(pdfjsLib,buf,maxPages){
+ return pdfjsLib.getDocument({data:buf,useWorkerFetch:false,isEvalSupported:false}).promise.then(function(doc){
+  var n=Math.min(doc.numPages,maxPages||200),pages=[],chain=Promise.resolve();
+  for(var i=1;i<=n;i++){(function(no){chain=chain.then(function(){
+   return doc.getPage(no).then(function(pg){var vt=pg.getViewport({scale:1}).transform;
+    return pg.getTextContent().then(function(tc){pages.push(pdfItemsToLines(tc.items,vt,pdfjsLib.Util).join('\n'))})})})})(i)}
+  return chain.then(function(){return{pages:pages,total:doc.numPages}})});
+}
+
+function fileBuf(f){return f.arrayBuffer?f.arrayBuffer():new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=function(){no(new Error('อ่านไฟล์ไม่ได้'))};r.readAsArrayBuffer(f)})}
+function withTimeout(p,ms){return new Promise(function(ok,no){var t=setTimeout(function(){no(new Error('หมดเวลา'))},ms);p.then(function(v){clearTimeout(t);ok(v)},function(e){clearTimeout(t);no(e)})})}
+/* คืน {text,pages,invoices,calls,samples} หรือ null (ไม่ใช่ PDF ดิจิทัล/อ่านไม่ได้ -> ให้ใช้ OCR ฝั่งเซิร์ฟเวอร์) */
+function localPdf(file){
+ return withTimeout(loadPdfJs().then(function(lib){return fileBuf(file).then(function(b){return pdfExtractText(lib,new Uint8Array(b),200)})}),60000)
+ .then(function(r){
+  var pages=r.pages.filter(function(p){return p.replace(/\s/g,'').length>0});
+  if(!pages.length)return null;
+  var text=pages.join('\n<<<PAGE>>>\n');
+  var inv=text.match(/\b[A-Z]{2}[A-Z]?\d{3,8}\s*-\s*\d{1,2}\b/g)||[];
+  var calls=text.match(/Call\s*No\.?\s*[A-Z0-9]{6,14}/gi)||[];
+  if(text.replace(/\s/g,'').length<200*pages.length||(!inv.length&&!calls.length))return null;
+  var uniq={};inv.forEach(function(x){uniq[x.replace(/\s/g,'')]=1});
+  return{text:text,pages:pages.length,invoices:Object.keys(uniq).length,calls:calls.length,samples:Object.keys(uniq).slice(0,10)}})
+ .catch(function(){return null})}
+function ocr(it,purpose){
+ if(purpose!=='PICKLIST'||mimeOf(it.file)!=='application/pdf')return ocrServer(it,purpose);
+ it.st='BUSY';it.err='';it.warn='';
+ return localPdf(it.file).then(function(r){
+  if(!r)return ocrServer(it,purpose);
+  it.text=r.text;it.textFileId='';it.st='OK';
+  it.invoiceCount=r.invoices;it.callCount=r.calls;it.invoiceSamples=r.samples;it.chars=r.text.length;
+  it.warn='อ่านจากข้อความใน PDF · '+r.pages+' หน้า · Invoice '+r.invoices+' ใบ'})}
+/* ข้อผิดพลาดชั่วคราวของ Google (เช่น "Service Spreadsheets failed while accessing document") — ลองใหม่อัตโนมัติสูงสุด 2 ครั้ง */
+var TRANSIENT_RE=/Service Spreadsheets|Service Drive|Service invoked too many times|Service unavailable|try again|temporar|Rate Limit|Exception: Server/i;
+function callOcr(args,tries){
+ function again(){return new Promise(function(ok){setTimeout(ok,1500+(2-tries)*1500)}).then(function(){return callOcr(args,tries-1)})}
+ return srv('uploadAndOcr',args).then(function(r){
+  if(tries>0&&r&&!r.ok&&TRANSIENT_RE.test(String(r.error||'')))return again();
+  return r},function(e){
+  if(tries>0&&TRANSIENT_RE.test(String(e&&e.message||e)))return again();
+  throw e})}
+function ocrServer(it,purpose){it.st='BUSY';it.err='';it.warn='';
+ return prep(it.file).then(function(p){return b64(p.blob).then(function(d){return callOcr([TOKEN,{name:p.name,mime:p.mime,data:d,purpose:purpose,batchId:S.batch}],2)})})
+ .then(function(r){
+  if(!r||!r.ok)throw new Error(r&&r.error||'แปลงภาพไม่สำเร็จ');
+  it.text=r.text||'';it.textFileId=r.textFileId||'';it.st='OK';
+  it.invoiceCount=r.invoiceCount||0;
+  it.callCount=r.callCount||0;
+  it.invoiceSamples=r.invoiceSamples||[];
+  it.chars=r.chars||0;
+  if(r.readable===false)it.warn='อ่านได้น้อย — ตรวจผลด้วยตา';
+  else if(purpose==='PICKLIST'&&r.invoiceCount!=null){ /* ข้อความ Invoice เป็นของ Pick List เท่านั้น */
+    it.warn='Invoice ~'+r.invoiceCount+' ใบในข้อความ'+(r.invoiceSamples&&r.invoiceSamples.length?': '+r.invoiceSamples.slice(0,5).join(', ')+(r.invoiceSamples.length>5?'…':''):'');
+    if(r.invoiceCount<=1)it.warn+=' — อาจอ่านไม่ครบหน้า';
+    if(r.chars)it.warn+=' · '+r.chars+' ตัวอักษร';
+  }
+ }).catch(function(e){it.st='UNREADABLE';it.err=e.message;it.text='';it.textFileId=''})}
+</script>

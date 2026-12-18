@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YOKOHAMA · Verify OEM — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<?!= include('Shared') ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ทุกคลาสของหน้านี้ขึ้นต้นด้วย d- เพื่อไม่ชนกับ Shared.html
+   สีแบรนด์แดง (#C8102E) ใช้เฉพาะปุ่มหลัก/เมนู · สแกนใช้ teal · ทุกสถานะมีไอคอน + ข้อความ */
+.d-wrap{--d-ok:#047857;--d-ok-bg:#ecfdf5;--d-bad:#b91c1c;--d-bad-bg:#fef2f2;--d-warn:#b45309;--d-warn-bg:#fffbeb;
+  --d-scan:#0f766e;--d-scan-bg:#f0fdfa;--d-mut:#6b7280;--d-line:rgba(20,20,20,.09);--d-na:#4b5563}
+.d-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.d-toolbar .d-grp{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.d-lbl{display:block;font-size:.78rem;font-weight:600;color:var(--d-mut);margin-bottom:4px}
+.d-seg{display:inline-flex;border:1px solid var(--d-line);border-radius:12px;overflow:hidden;background:#fff}
+.d-seg button{border:0;background:transparent;padding:9px 14px;font:inherit;font-weight:600;font-size:.88rem;cursor:pointer;color:var(--d-mut)}
+.d-seg button.on{background:#141414;color:#fff}
+.d-hint{margin:10px 0 0;font-size:.82rem;color:var(--d-mut)}
+.d-sec{margin-top:18px}
+.d-sec>h2{font-size:1.02rem;margin:0 0 10px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d-sec>h2 small{font-weight:500;color:var(--d-mut);font-size:.82rem}
+
+/* —— ภาพรวม 4 ขั้น —— */
+.d-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.d-step{background:#fff;border:1px solid var(--d-line);border-radius:16px;padding:14px;position:relative;min-width:0}
+.d-step .d-n{font-size:.72rem;font-weight:700;color:var(--d-mut);letter-spacing:.04em}
+.d-step .d-t{font-weight:700;margin:2px 0 8px;font-size:.95rem}
+.d-step.d-scanstep{border-color:rgba(15,118,110,.25)}
+.d-banner{margin-top:10px;padding:10px 14px;border-radius:12px;font-size:.88rem;background:var(--d-warn-bg);color:var(--d-warn);border:1px solid rgba(180,83,9,.2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+
+/* —— ป้ายสถานะ (ไอคอน + ข้อความ) —— */
+.d-st{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.8rem;font-weight:600;line-height:1.25;max-width:100%}
+.d-tbl .d-st,.d-step .d-st{white-space:nowrap}
+.d-tbl td.d-scancell .d-st{white-space:normal}
+.d-st i{font-style:normal;font-weight:800;width:1.1em;text-align:center;flex:0 0 auto}
+.d-st.ok{background:var(--d-ok-bg);color:var(--d-ok)}
+.d-st.bad{background:var(--d-bad-bg);color:var(--d-bad)}
+.d-st.warn{background:var(--d-warn-bg);color:var(--d-warn)}
+.d-st.scan{background:var(--d-scan-bg);color:var(--d-scan)}
+.d-st.na{background:#f3f4f6;color:var(--d-na)}
+.d-sub{display:block;font-size:.76rem;color:var(--d-mut);margin-top:4px;overflow-wrap:anywhere}
+
+/* —— ต้องดำเนินการ —— */
+.d-todo{margin-top:12px;background:#fff;border:1px solid var(--d-line);border-radius:16px;padding:12px 14px}
+.d-todo h3{margin:0 0 8px;font-size:.92rem;display:flex;align-items:center;gap:8px}
+.d-todo ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.d-todo li{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;font-size:.86rem}
+.d-todo li button{background:none;border:0;padding:0;font:inherit;font-weight:700;color:#141414;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(20,20,20,.25)}
+.d-todo .d-ok{color:var(--d-ok);font-weight:600;font-size:.88rem}
+.d-who{background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit;text-align:left}
+.d-who:hover{text-decoration:underline}
+.d-live{font-size:.76rem;color:var(--d-mut)}
+
+/* —— การเข้าถึง: โฟกัสที่เห็นชัด + ลดการเคลื่อนไหวตามที่ผู้ใช้ตั้ง —— */
+.d-wrap button:focus-visible,.d-wrap input:focus-visible,.d-wrap select:focus-visible,.d-wrap textarea:focus-visible,.d-tbl tr.d-click:focus-visible,.d-modal button:focus-visible,.d-modal textarea:focus-visible{outline:3px solid #0f766e;outline-offset:2px;border-radius:8px}
+.d-tbl tr.d-click:focus-visible td{background:#f0fdfa}
+@media (prefers-reduced-motion:reduce){.d-sk{animation:none}.d-wrap *{scroll-behavior:auto!important}}
+
+/* —— ตาราง —— */
+.d-tw{overflow-x:auto;background:#fff;border:1px solid var(--d-line);border-radius:16px}
+.d-tbl{width:100%;border-collapse:collapse;font-size:.88rem}
+.d-tbl th{position:sticky;top:0;background:#fafaf9;text-align:left;font-size:.74rem;font-weight:700;color:var(--d-mut);padding:10px 12px;border-bottom:1px solid var(--d-line);white-space:nowrap}
+.d-tbl td{padding:10px 12px;border-bottom:1px solid var(--d-line);vertical-align:top}
+.d-tbl tr:last-child td{border-bottom:0}
+.d-tbl td.d-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.d-tbl tr.d-click{cursor:pointer}
+.d-tbl tr.d-click:hover td{background:#fafaf9}
+.d-reason{max-width:300px;overflow-wrap:anywhere;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.d-cell{min-width:150px}
+.d-link{background:none;border:0;padding:0;margin-left:6px;font:inherit;font-size:.78rem;color:var(--d-scan);text-decoration:underline;cursor:pointer}
+.d-mini{border:1px solid var(--d-line);background:#fff;border-radius:8px;padding:3px 9px;font:inherit;font-size:.76rem;font-weight:600;cursor:pointer;margin-top:6px}
+.d-mini:hover{border-color:rgba(200,16,46,.35)}
+
+/* —— KPI —— */
+.d-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.d-kpi{background:#fff;border:1px solid var(--d-line);border-radius:16px;padding:12px 14px;min-width:0}
+.d-kpi b{display:block;font-size:1.55rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.d-kpi span{font-size:.78rem;color:var(--d-mut)}
+.d-kpi.ok b{color:var(--d-ok)}.d-kpi.bad b{color:var(--d-bad)}.d-kpi.warn b{color:var(--d-warn)}.d-kpi.scan b{color:var(--d-scan)}
+
+/* —— กลาง: กราฟ + ตัวเลข —— */
+.d-mid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.d-card{background:#fff;border:1px solid var(--d-line);border-radius:16px;padding:14px;min-width:0}
+.d-card h3{margin:0 0 8px;font-size:.92rem}
+.d-chartbox{position:relative;height:200px}
+.d-legend{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem}
+.d-legend li{display:flex;align-items:center;gap:6px}
+.d-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.d-chartnote{font-size:.8rem;color:var(--d-mut);padding:8px 0}
+
+/* —— ชิปลูกค้า + ตัวกรอง —— */
+.d-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.d-chips{display:flex;flex-wrap:wrap;gap:6px}
+.d-chip{border:1px solid var(--d-line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:.82rem;font-weight:600;cursor:pointer;color:#374151}
+.d-chip.on{background:#141414;color:#fff;border-color:#141414}
+.d-chip small{opacity:.7;margin-left:4px}
+.d-filters select{width:auto;min-width:150px}
+.d-filters .d-q{flex:1 1 220px;min-width:160px;width:auto}
+
+/* —— Skeleton / Empty —— */
+.d-skel{display:none}
+.d-loading .d-skel{display:block}
+.d-loading .d-real{display:none}
+.d-sk{height:74px;border-radius:16px;margin-bottom:10px;background:linear-gradient(90deg,#eceae7 25%,#f6f5f3 37%,#eceae7 63%);background-size:400% 100%;animation:d-sh 1.3s ease infinite}
+@keyframes d-sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.d-empty{padding:28px 16px;text-align:center;color:var(--d-mut);background:#fff;border:1px dashed rgba(20,20,20,.16);border-radius:16px}
+.d-empty b{display:block;color:#374151;margin-bottom:4px}
+.d-err{padding:12px 14px;border-radius:12px;background:var(--d-bad-bg);color:var(--d-bad);margin-top:12px;font-size:.88rem}
+
+/* —— กล่องยืนยันในหน้า (ไม่ใช้ prompt ของเบราว์เซอร์ เพราะ iframe ของ Apps Script อาจบล็อก) —— */
+.d-modal{position:fixed;inset:0;z-index:200;background:rgba(20,20,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.d-dlg{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.d-dlg h3{margin:0 0 6px;font-size:1.02rem}
+.d-dlg p{margin:0 0 10px;color:var(--d-mut);font-size:.86rem}
+.d-dlg textarea{width:100%;min-height:70px;resize:vertical}
+.d-dlg .d-act{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+@media (max-width:900px){
+  .d-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .d-mid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:520px){
+  .d-steps{grid-template-columns:minmax(0,1fr)}
+  .d-toolbar .d-grp{width:100%}
+  .d-kpi b{font-size:1.3rem}
+}
+</style>
+</head>
+<body>
+<div class="main d-wrap" id="dRoot">
+  <div class="top">
+    <div>
+      <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+      <h1>Dashboard</h1>
+      <p class="sub">แผน → Shipment Pick List → เอกสารลูกค้า → สแกน — ติดตามครบทุกขั้นของแต่ละวัน</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="d-toolbar">
+      <div class="d-grp">
+        <div><label class="d-lbl" for="dDate">วันที่ / เดือนอ้างอิง</label><input id="dDate" type="date"></div>
+        <div>
+          <span class="d-lbl">มุมมอง</span>
+          <div class="d-seg" id="dMode"><button type="button" data-mode="day" class="on" aria-pressed="true">รายวัน</button><button type="button" data-mode="month" aria-pressed="false">รายเดือน</button></div>
+        </div>
+        <button class="btn y" id="dLoad" type="button">โหลดรายงาน</button>
+        <button class="btn" id="dCsv" type="button">ส่งออก CSV</button>
+        <label class="d-live"><input type="checkbox" id="dAuto" checked> อัปเดตอัตโนมัติทุก 60 วินาที</label>
+      </div>
+    </div>
+    <p class="d-hint" id="dHint">เลือกวันแล้วกดโหลด</p>
+  </div>
+
+  <div id="dErr" class="d-err" style="display:none" role="alert"></div>
+
+  <div class="d-skel" id="dSkel"><div class="d-sk"></div><div class="d-sk"></div><div class="d-sk" style="height:160px"></div></div>
+
+  <div class="d-real" id="dReal">
+    <!-- 1) ภาพรวม -->
+    <section class="d-sec" id="dOverview">
+      <h2 id="dOverviewTitle">ภาพรวมขั้นตอน <small id="dOverviewSub"></small></h2>
+      <div class="d-steps" id="dSteps"></div>
+      <div class="d-banner" id="dMissing" style="display:none"></div>
+      <div class="d-todo" id="dTodo" style="display:none"></div>
+      <div class="d-tw" id="dMatrixWrap" style="margin-top:12px"></div>
+    </section>
+
+    <!-- KPI -->
+    <section class="d-sec"><div class="d-kpis" id="dKpis"></div></section>
+
+    <!-- 2) กลาง -->
+    <section class="d-sec d-mid" id="dMid">
+      <div class="d-card"><h3 id="dChartATitle">สถานะตามลูกค้า</h3><div class="d-chartbox" id="dChartABox"><canvas id="dChartA"></canvas></div><ul class="d-legend" id="dLegendA"></ul><div class="d-chartnote" id="dChartANote" style="display:none"></div></div>
+      <div class="d-card"><h3 id="dChartBTitle">ความคืบหน้าการสแกน</h3><div class="d-chartbox" id="dChartBBox"><canvas id="dChartB"></canvas></div><ul class="d-legend" id="dLegendB"></ul><div class="d-chartnote" id="dChartBNote" style="display:none"></div></div>
+    </section>
+
+    <!-- 3) ชิปลูกค้า + 4) ตาราง -->
+    <section class="d-sec" id="dListSec">
+      <h2 id="dListTitle">รายการส่ง <small id="dListCount"></small></h2>
+      <div class="d-filters" id="dFilters">
+        <div class="d-chips" id="dChips"></div>
+        <select id="dStatus" aria-label="กรองสถานะ">
+          <option value="ALL">ทุกสถานะ</option><option value="PASS">ผ่าน</option><option value="FAIL">ไม่ผ่าน</option>
+          <option value="PENDING">รอตรวจ</option><option value="TODO_SCAN">ผ่านแล้วแต่ยังไม่สแกน</option>
+        </select>
+        <input id="dSearch" class="d-q" type="text" placeholder="ค้นหา Invoice / Order / ปลายทาง / ทะเบียน / เหตุผล" aria-label="ค้นหา">
+      </div>
+      <div id="dList"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var TOKEN='', USER=null, APP_URL='';
+try{ TOKEN=sessionStorage.getItem('oemToken')||''; USER=JSON.parse(sessionStorage.getItem('oemUser')||'null'); }catch(e){}
+
+var $=function(i){return document.getElementById(i)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!==null)e.textContent=x;return e}
+function srv(fn,args){
+  return new Promise(function(ok,no){
+    var r=google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){no(new Error(e&&e.message||e))});
+    r[fn].apply(r,args||[]);
+  });
+}
+function pad(n){return(n<10?'0':'')+n}
+/* ข้อความที่แสดง: ไม่ปล่อย undefined/null/NaN ขึ้นหน้าจอ */
+function val(x,d){return(x===undefined||x===null||x===''||(typeof x==='number'&&isNaN(x)))?(d===undefined?'—':d):String(x)}
+function num(x){x=Number(x);return isNaN(x)?0:x}
+function goLogin(){try{sessionStorage.clear()}catch(e){}location.href=(APP_URL||location.href.split('?')[0])}
+function authFail(res){if(res&&res.auth){alert(res.error||'เซสชันหมดอายุ');goLogin();return true}return false}
+if(!TOKEN||!USER){goLogin();return}
+
+var ROLE=String(USER.role||'').toUpperCase(), CAN_EDIT=ROLE==='USER'||ROLE==='ADMIN';
+var MODE='day', LAST=null, CHARTS={a:null,b:null}, F={cust:'ALL',st:'ALL',q:''};
+var COL={ok:'#059669',bad:'#dc2626',warn:'#d97706',scan:'#0f766e',na:'#9ca3af',mut:'#6b7280',grid:'rgba(20,20,20,.08)'};
+var CUST_ORDER=['MG','AAT','HONDA','ISUZU','NISSAN','MITSUBISHI','TOYOTA'];
+function sortCustKeys(keys){return keys.slice().sort(function(a,b){
+  var ia=CUST_ORDER.indexOf(String(a).toUpperCase()),ib=CUST_ORDER.indexOf(String(b).toUpperCase());
+  if(ia<0)ia=999;if(ib<0)ib=999;if(ia!==ib)return ia-ib;return String(a)<String(b)?-1:1;
+});}
+
+/* ---------- ป้ายสถานะ ---------- */
+var ST={
+  plan:{OPTIONAL:['na','–','ไม่บังคับ · ไม่มีแผน'],OFF:['na','–','วันหยุด'],UPLOADED:['ok','✓','อัปโหลดแล้ว'],NO_PLAN:['na','⊘','ยืนยันไม่มีแผน'],MISSING:['bad','!','ยังไม่มีแผน'],WAIT:['na','◷','รอแผน']},
+  cmp:{MATCH:['ok','✓','ตรงกับแผน'],MISMATCH:['bad','✕','ไม่ตรงกับแผน'],UNCHECKED:['warn','…','อัปโหลดแล้ว · ยังไม่เทียบ'],MISSING:['bad','!','ยังไม่อัปโหลด'],NA:['na','–','ไม่มีให้ตรวจ']},
+  scan:{NONE:['warn','○','ยังไม่สแกน'],PICK:['scan','✓','สแกน Pick List'],DOC:['scan','✓','สแกนเอกสารลูกค้า'],PICK_DOC:['scan','✓','สแกน Pick List + เอกสาร'],NA:['na','–','ไม่มีให้สแกน']},
+  trip:{PASS:['ok','✓','ผ่าน'],FAIL:['bad','✕','ไม่ผ่าน'],PENDING:['warn','…','รอตรวจ']},
+  tscan:{DONE:['scan','✓','สแกนครบ'],PARTIAL:['warn','◐','สแกนบางส่วน'],NONE:['warn','○','ยังไม่สแกน'],NA:['na','–','ไม่มีเอกสาร']}
+};
+function badge(group,key,textOverride){
+  var d=(ST[group]&&ST[group][key])||['na','?',val(key)];
+  var s=el('span','d-st '+d[0]);
+  var i=el('i','',d[1]);i.setAttribute('aria-hidden','true');
+  s.appendChild(i);s.appendChild(document.createTextNode(textOverride||d[2]));
+  return s;
+}
+function cellWith(td,b,sub){td.appendChild(b);if(sub)td.appendChild(el('span','d-sub',sub));return td}
+
+/* ---------- ปุ่ม "ยืนยันไม่มีแผน" ---------- */
+function askNote(title,desc,cb){
+  var prev=document.activeElement;
+  var m=el('div','d-modal');m.id='dModal';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-labelledby','dDlgT');m.setAttribute('aria-describedby','dDlgD');
+  var d=el('div','d-dlg'),h=el('h3','',title),p=el('p','',desc);h.id='dDlgT';p.id='dDlgD';d.appendChild(h);d.appendChild(p);
+  var ta=document.createElement('textarea');ta.id='dNoteInput';ta.maxLength=200;ta.setAttribute('aria-label','หมายเหตุ (ไม่บังคับ)');ta.placeholder='หมายเหตุ (ไม่บังคับ) เช่น วันหยุดบริษัท';d.appendChild(ta);
+  var act=el('div','d-act'),no=el('button','btn','ยกเลิก'),ok=el('button','btn y','ยืนยัน');
+  no.type='button';ok.type='button';no.id='dNoteCancel';ok.id='dNoteOk';
+  function close(){document.removeEventListener('keydown',onKey,true);if(m.parentNode)m.parentNode.removeChild(m);if(prev&&prev.focus&&document.body.contains(prev))prev.focus()}
+  function onKey(e){
+    if(e.key==='Escape'){e.preventDefault();close();return}
+    if(e.key==='Tab'){   /* วนโฟกัสอยู่ในกล่อง */
+      var f=[ta,no,ok],i=f.indexOf(document.activeElement);
+      if(e.shiftKey&&i<=0){e.preventDefault();ok.focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();ta.focus()}
+    }
+  }
+  document.addEventListener('keydown',onKey,true);
+  no.addEventListener('click',close);
+  ok.addEventListener('click',function(){var v=ta.value.trim();close();cb(v)});
+  m.addEventListener('click',function(e){if(e.target===m)close()});
+  act.appendChild(no);act.appendChild(ok);d.appendChild(act);m.appendChild(d);document.body.appendChild(m);ta.focus();
+}
+function sendNoPlan(date,cust,note,undo){
+  srv('setNoPlan',[TOKEN,{date:date,customer:cust,note:note,undo:!!undo}]).then(function(r){
+    if(authFail(r))return;
+    if(!r||!r.ok){showErr((r&&r.error)||'บันทึกไม่สำเร็จ');return}
+    load(true);
+  }).catch(function(e){showErr(e.message||String(e))});
+}
+function markNoPlan(date,cust,undo){
+  if(undo){sendNoPlan(date,cust,'',true);return}
+  askNote('ยืนยันว่าไม่มีแผนส่ง',(cust==='ALL'?'ทั้งวัน':'ลูกค้า '+cust)+' · วันที่ '+date,function(note){sendNoPlan(date,cust,note,false)});
+}
+function noPlanBtn(date,cust,label){
+  var b=el('button','d-mini',label||'ยืนยันไม่มีแผน');b.type='button';
+  b.addEventListener('click',function(ev){ev.stopPropagation();markNoPlan(date,cust,false)});return b;
+}
+
+/* ---------- ภาพรวม: โหมดรายวัน ---------- */
+/* ผลสแกน: ไม่ตรง (พบรายการผิด) / ตรง · สแกนครบ / ตรง · สแกนบางส่วน — "ตรง" ไม่ได้แปลว่าครบ */
+function scanResult(sd,long){
+  var bad=num(sd.bad),sc=num(sd.scanned),tot=num(sd.total);
+  var cls,ico,txt;
+  if(sd.result==='MISMATCH'||bad>0){cls='bad';ico='✕';txt='ไม่ตรง'+(long?' '+bad+' รายการ':'')}
+  else if(tot>0&&sc>=tot){cls='ok';ico='✓';txt='ตรง · สแกนครบ'}
+  else{cls='warn';ico='◐';txt='ตรง · สแกนบางส่วน ('+sc+'/'+tot+' เที่ยว)'}
+  var b=el('span','d-st '+cls);b.appendChild(el('i','',ico));b.appendChild(document.createTextNode(txt));return b;
+}
+function stepCard(n,title,state,group,sub,extra){
+  var c=el('div','d-step'+(n===4?' d-scanstep':''));
+  c.appendChild(el('div','d-n','ขั้น '+n));c.appendChild(el('div','d-t',title));
+  c.appendChild(badge(group,state,extra));
+  if(sub)c.appendChild(el('span','d-sub',sub));
+  return c;
+}
+/* รายการที่ต้องมีคนทำต่อ (คำนวณฝั่งเบราว์เซอร์จาก pipeline ไม่เรียกเซิร์ฟเวอร์เพิ่ม) */
+function actionsOf(day){
+  var out=[];
+  (day.customers||[]).forEach(function(c){
+    if(!c.plan||c.plan.state!=='UPLOADED')return;
+    [['pick','Shipment Pick List'],['doc','เอกสารลูกค้า']].forEach(function(k){
+      var s=c[k[0]];if(!s)return;
+      if(s.state==='MISSING')out.push({cust:c.customer,tone:'bad',icon:'!',text:'ยังไม่ได้อัปโหลด '+k[1]});
+      else if(s.state==='MISMATCH')out.push({cust:c.customer,tone:'bad',icon:'✕',text:k[1]+' ไม่ตรงกับแผน '+num(s.fail)+' เที่ยว'});
+      else if(s.state==='UNCHECKED')out.push({cust:c.customer,tone:'warn',icon:'…',text:k[1]+' อัปโหลดแล้วแต่ยังไม่เทียบกับแผน'});
+    });
+    var sc=c.scan||{};
+    if(sc.result==='MISMATCH')out.push({cust:c.customer,tone:'bad',icon:'✕',text:'สแกนพบ '+num(sc.bad)+' รายการไม่ตรง'});
+    if(sc.result!=='MISMATCH'&&num(sc.scanned)>0&&num(sc.scanned)<num(sc.total))out.push({cust:c.customer,tone:'warn',icon:'◐',text:'สแกนยังไม่ครบ '+num(sc.scanned)+'/'+num(sc.total)+' เที่ยว'});
+    var ready=c.pick&&c.pick.state==='MATCH'&&(!c.doc||c.doc.state==='MATCH'||c.doc.state==='NA');
+    if(ready&&sc.state==='NONE')out.push({cust:c.customer,tone:'scan',icon:'○',text:'พร้อมสแกน (เอกสารตรงกับแผนแล้ว) แต่ยังไม่สแกน'});
+  });
+  var rank={bad:0,warn:1,scan:2};
+  return out.sort(function(a,b){return rank[a.tone]-rank[b.tone]});
+}
+function focusCust(c){F.cust=c;if(LAST){renderChips(LAST);renderTable(LAST)}var t=$('dListSec');if(t&&t.scrollIntoView)t.scrollIntoView({behavior:'smooth',block:'start'})}
+function renderTodo(day){
+  var box=$('dTodo');box.textContent='';
+  if(!day){box.style.display='none';return}
+  var list=actionsOf(day);box.style.display='block';
+  var h=el('h3','','ต้องดำเนินการ');if(list.length){var cb=el('span','d-st '+(list.some(function(x){return x.tone==='bad'})?'bad':'warn'));cb.appendChild(el('i','','!'));cb.appendChild(document.createTextNode(list.length+' รายการ'));h.appendChild(cb)}box.appendChild(h);
+  if(!list.length){box.appendChild(el('div','d-ok','✓ ไม่มีรายการค้าง — ทุกขั้นที่ต้องทำของวันนี้เรียบร้อย'));return}
+  var ul=document.createElement('ul');
+  list.forEach(function(x){
+    var li=document.createElement('li'),b=el('span','d-st '+x.tone);b.appendChild(el('i','',x.icon));
+    var w=el('button','',x.cust);w.type='button';w.addEventListener('click',function(){focusCust(x.cust)});
+    b.appendChild(w);li.appendChild(b);li.appendChild(el('span','',x.text));ul.appendChild(li);
+  });
+  box.appendChild(ul);
+}
+function renderDayOverview(r){
+  var day=(r.pipeline||{})[r.from], steps=$('dSteps'), miss=$('dMissing'), wrap=$('dMatrixWrap');
+  steps.textContent='';wrap.textContent='';miss.style.display='none';miss.textContent='';
+  $('dOverviewTitle').firstChild.textContent='ภาพรวมขั้นตอนของวันที่ '+val(r.from)+' ';
+  renderTodo(day);
+  if(!day){steps.appendChild(el('div','d-empty','ไม่มีข้อมูล pipeline'));return}
+  var sm=day.summary||{}, scan=sm.scan||{};
+  var nc=function(g){return day.customers.filter(function(c){return c[g].state==='MATCH'}).length};
+  var activeCust=day.customers.filter(function(c){return c.plan.state==='UPLOADED'});
+  steps.appendChild(stepCard(1,'แผนส่ง',sm.plan,'plan',sm.plan==='UPLOADED'?activeCust.length+' ลูกค้ามีแผน'+(day.missing.length?' · ขาด '+day.missing.length:''):''));
+  steps.appendChild(stepCard(2,'Shipment Pick List',sm.pick,'cmp',activeCust.length?'ตรงกับแผน '+nc('pick')+'/'+activeCust.length+' ลูกค้า':''));
+  steps.appendChild(stepCard(3,'เอกสารลูกค้า',sm.doc,'cmp',activeCust.length?'ตรงกับแผน '+nc('doc')+'/'+activeCust.filter(function(c){return c.doc.state!=='NA'}).length+' ลูกค้า':''));
+  var sc=el('div','d-step d-scanstep');
+  sc.appendChild(el('div','d-n','ขั้น 4'));sc.appendChild(el('div','d-t','Scan Checklist'));
+  if(sm.plan!=='UPLOADED')sc.appendChild(badge('scan','NA'));
+  else{
+    var any=num(scan.scanned)>0;
+    sc.appendChild(badge('scan',any?scan.kind:'NONE'));
+    sc.appendChild(el('span','d-sub','สแกนแล้ว '+num(scan.scanned)+'/'+num(scan.total)+' เที่ยว'));
+    if(any){var rs=scanResult(scan,true);rs.style.marginTop='6px';sc.appendChild(document.createElement('br'));sc.appendChild(rs)}
+  }
+  steps.appendChild(sc);
+
+  if(day.missing.length){
+    miss.style.display='flex';
+    miss.appendChild(el('span','','ยังไม่มีแผนของ: '+day.missing.join(', ')+' — อัปโหลดแผน หรือยืนยันว่าไม่มีแผน'));
+    if(CAN_EDIT&&sm.plan==='MISSING')miss.appendChild(noPlanBtn(r.from,'ALL','ไม่มีแผนทั้งวัน'));
+  }
+
+  if(!day.customers.length){wrap.appendChild(el('div','d-empty','ไม่มีลูกค้าที่เปิดใช้งาน'));return}
+  var t=el('table','d-tbl');
+  t.innerHTML='<thead><tr><th scope="col">ลูกค้า</th><th scope="col">① แผนส่ง</th><th scope="col">② Shipment Pick List</th><th scope="col">③ เอกสารลูกค้า</th><th scope="col">④ Scan Checklist</th></tr></thead>';
+  var tb=document.createElement('tbody');
+  day.customers.forEach(function(c){
+    var tr=document.createElement('tr');
+    var nm=el('td',''),nb=el('button','d-who',val(c.customer));nb.type='button';nb.title='ดูรายการเที่ยวของลูกค้านี้';nb.addEventListener('click',function(){focusCust(c.customer)});nm.appendChild(nb);tr.appendChild(nm);
+    var p=el('td','d-cell');p.appendChild(badge('plan',c.plan.state));
+    if(c.plan.state==='UPLOADED')p.appendChild(el('span','d-sub',num(c.plan.trips)+' เที่ยว · '+num(c.plan.rows)+' แถว'));
+    else if(num(c.plan.orphan)>0)p.appendChild(el('span','d-sub','⚠ พบ Pick List/เอกสาร '+num(c.plan.orphan)+' แถว แต่ไม่มีแผนของวันนี้ — ตรวจวันที่ที่อัปโหลด'));
+    if(c.plan.state==='NO_PLAN'){
+      if(c.note)p.appendChild(el('span','d-sub','หมายเหตุ: '+c.note));
+      if(CAN_EDIT){var u=el('button','d-link','ยกเลิก');u.type='button';u.addEventListener('click',function(){markNoPlan(r.from,c.noPlanScope==='ALL'?'ALL':c.customer,true)});p.appendChild(u)}
+    }
+    if(c.plan.state==='OPTIONAL')p.appendChild(el('span','d-sub','ไม่ต้องมีแผนทุกวัน'));
+    if(c.plan.state==='MISSING'&&CAN_EDIT){p.appendChild(document.createElement('br'));p.appendChild(noPlanBtn(r.from,c.customer))}
+    tr.appendChild(p);
+    [['pick','Shipment Pick List'],['doc','เอกสารลูกค้า']].forEach(function(k){
+      var s=c[k[0]],td=el('td','d-cell');
+      var sub='';
+      if(s.state==='MATCH'||s.state==='MISMATCH'||s.state==='UNCHECKED')sub='ตรง '+num(s.pass)+' · ไม่ตรง '+num(s.fail)+' · จาก '+num(s.total)+' เที่ยว';
+      tr.appendChild(cellWith(td,badge('cmp',s.state),sub));
+    });
+    var sd=c.scan,st=el('td','d-cell');
+    if(sd.state==='NA'||sd.state==='NONE'){st.appendChild(badge('scan',sd.state));if(sd.state==='NONE')st.appendChild(el('span','d-sub','0/'+num(sd.total)+' เที่ยว'))}
+    else{
+      st.appendChild(badge('scan',sd.state));
+      var rb=scanResult(sd);rb.style.marginLeft='6px';
+      st.appendChild(rb);
+      st.appendChild(el('span','d-sub','สแกนแล้ว '+num(sd.scanned)+'/'+num(sd.total)+' เที่ยว'+(sd.bad?' · '+sd.bad+' รายการไม่ตรง':'')));
+    }
+    tr.appendChild(st);tb.appendChild(tr);
+  });
+  t.appendChild(tb);wrap.appendChild(t);
+}
+
+/* ---------- ภาพรวม: โหมดรายเดือน ---------- */
+function renderMonthOverview(r){
+  var steps=$('dSteps'), wrap=$('dMatrixWrap'), miss=$('dMissing');
+  steps.textContent='';wrap.textContent='';miss.style.display='none';miss.textContent='';
+  $('dTodo').style.display='none';
+  $('dOverviewTitle').firstChild.textContent='ภาพรวมขั้นตอนรายวัน ';
+  var keys=Object.keys(r.pipeline||{}).sort();
+  if(!keys.length){wrap.appendChild(el('div','d-empty','ไม่มีข้อมูลในเดือนนี้'));return}
+  var nMiss=keys.filter(function(k){return r.pipeline[k].summary.plan==='MISSING'}).length;
+  if(nMiss){miss.style.display='flex';miss.appendChild(el('span','','มี '+nMiss+' วันที่ยังไม่มีแผนและยังไม่ได้ยืนยัน — คลิกวันเพื่อเข้าไปจัดการ'))}
+  var t=el('table','d-tbl');
+  t.innerHTML='<thead><tr><th scope="col">วันที่</th><th scope="col">① แผนส่ง</th><th scope="col">② Shipment Pick List</th><th scope="col">③ เอกสารลูกค้า</th><th scope="col">④ Scan</th></tr></thead>';
+  var tb=document.createElement('tbody');
+  keys.forEach(function(d){
+    var s=r.pipeline[d].summary, tr=el('tr','d-click');tr.title='คลิกดูรายวัน';
+    rowButton(tr,function(){gotoDay(d)},'ดูรายวัน '+d);
+    tr.appendChild(el('td','',d));
+    tr.appendChild(cellWith(el('td','d-cell'),badge('plan',s.plan)));
+    tr.appendChild(cellWith(el('td','d-cell'),badge('cmp',s.pick)));
+    tr.appendChild(cellWith(el('td','d-cell'),badge('cmp',s.doc)));
+    var sc=s.scan||{},td=el('td','d-cell');
+    if(s.plan!=='UPLOADED')td.appendChild(badge('scan','NA'));
+    else if(!num(sc.scanned))td.appendChild(badge('scan','NONE'));
+    else{td.appendChild(badge('scan',sc.kind||'PICK'));td.appendChild(el('span','d-sub','สแกนแล้ว '+num(sc.scanned)+'/'+num(sc.total)+' เที่ยว'));
+      var rb=scanResult(sc);rb.style.marginLeft='6px';td.appendChild(rb)}
+    tr.appendChild(td);tb.appendChild(tr);
+  });
+  t.appendChild(tb);wrap.appendChild(t);
+}
+function rowButton(tr,fn,label){
+  tr.tabIndex=0;tr.setAttribute('role','button');tr.setAttribute('aria-label',label);
+  tr.addEventListener('click',fn);
+  tr.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}});
+}
+function gotoDay(d){
+  $('dDate').value=d;setMode('day');load();
+}
+function setMode(m){
+  MODE=m;
+  Array.prototype.forEach.call(document.querySelectorAll('#dMode button'),function(b){var on=b.getAttribute('data-mode')===MODE;b.className=on?'on':'';b.setAttribute('aria-pressed',on?'true':'false')});
+}
+
+/* ---------- KPI ---------- */
+function renderKpis(t){
+  t=t||{};var box=$('dKpis');box.textContent='';
+  var scanBase=num(t.scanDone)+num(t.scanPartial)+num(t.scanNone);
+  [[null,num(t.trips),'รายการส่ง'],['ok',num(t.pass),'ผ่าน'],['bad',num(t.fail),'ไม่ผ่าน'],['warn',num(t.pending),'รอตรวจ'],
+   [null,num(t.passRate)+'%','อัตราผ่าน'],
+   ['scan',num(t.scanRate)+'%','สแกนครบ ('+num(t.scanDone)+'/'+scanBase+' เที่ยว)'],
+   ['ok',num(t.complete),'เสร็จสมบูรณ์ (ผ่าน + สแกนครบ)']
+  ].forEach(function(x){var d=el('div','d-kpi'+(x[0]?' '+x[0]:''));d.appendChild(el('b','',x[1]));d.appendChild(el('span','',x[2]));box.appendChild(d)});
+}
+
+/* ---------- กราฟ (Chart.js ไม่มี = แสดงตัวเลขอย่างเดียว) ---------- */
+function destroyCharts(){['a','b'].forEach(function(k){if(CHARTS[k]){try{CHARTS[k].destroy()}catch(e){}CHARTS[k]=null}})}
+function legend(id,items){
+  var ul=$(id);ul.textContent='';
+  items.forEach(function(it){var li=el('li');var i=el('i');i.style.background=it[1];li.appendChild(i);li.appendChild(document.createTextNode(it[0]+' '+num(it[2])));ul.appendChild(li)});
+}
+function chartBox(boxId,noteId,on,msg){
+  $(boxId).style.display=on?'block':'none';
+  var n=$(noteId);n.style.display=on?'none':'block';n.textContent=on?'':msg;
+}
+function renderCharts(r){
+  destroyCharts();
+  var t=r.totals||{}, hasChart=typeof window.Chart==='function';
+  var keys, A, month=r.mode==='month';
+  if(month){keys=Object.keys(r.days||{}).sort();A=r.days||{};$('dChartATitle').textContent='สถานะรายวัน'}
+  else{A=r.byCustomer||{};keys=sortCustKeys(Object.keys(A));$('dChartATitle').textContent='สถานะตามลูกค้า'}
+  legend('dLegendA',[['ผ่าน',COL.ok,t.pass],['ไม่ผ่าน',COL.bad,t.fail],['รอตรวจ',COL.warn,t.pending]]);
+  legend('dLegendB',[['สแกนครบ',COL.scan,t.scanDone],['สแกนบางส่วน',COL.warn,t.scanPartial],['ยังไม่สแกน',COL.bad,t.scanNone],['ไม่มีเอกสาร (ไม่นับ)',COL.na,t.scanNA]]);
+  var hasData=num(t.trips)>0;
+  if(!hasData){chartBox('dChartABox','dChartANote',false,'ยังไม่มีข้อมูลกราฟ');chartBox('dChartBBox','dChartBNote',false,'ยังไม่มีข้อมูลกราฟ');return}
+  if(!hasChart){var m='ไม่สามารถโหลดกราฟได้ — ดูตัวเลขด้านล่างแทน';chartBox('dChartABox','dChartANote',false,m);chartBox('dChartBBox','dChartBNote',false,m);return}
+  chartBox('dChartABox','dChartANote',true);chartBox('dChartBBox','dChartBNote',true);
+  try{
+    CHARTS.a=new Chart($('dChartA'),{type:'bar',data:{labels:keys,datasets:[
+      {label:'ผ่าน',data:keys.map(function(k){return num(A[k].pass)}),backgroundColor:COL.ok,stack:'s'},
+      {label:'ไม่ผ่าน',data:keys.map(function(k){return num(A[k].fail)}),backgroundColor:COL.bad,stack:'s'},
+      {label:'รอตรวจ',data:keys.map(function(k){return num(A[k].pending)}),backgroundColor:COL.warn,stack:'s'}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,ticks:{precision:0},grid:{color:COL.grid}}}}});
+    CHARTS.b=new Chart($('dChartB'),{type:'doughnut',data:{labels:['สแกนครบ','สแกนบางส่วน','ยังไม่สแกน','ไม่มีเอกสาร'],datasets:[{data:[num(t.scanDone),num(t.scanPartial),num(t.scanNone),num(t.scanNA)],backgroundColor:[COL.scan,COL.warn,COL.bad,COL.na],borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false}}}});
+  }catch(e){chartBox('dChartABox','dChartANote',false,'แสดงกราฟไม่สำเร็จ — ดูตัวเลขด้านล่างแทน');chartBox('dChartBBox','dChartBNote',false,'แสดงกราฟไม่สำเร็จ — ดูตัวเลขด้านล่างแทน')}
+}
+
+/* ---------- ชิปลูกค้า + ตาราง ---------- */
+function tripLabel(g){
+  var inv=val(g.invoice,'')+(g.inTrip!==''&&g.inTrip!=null?'-'+g.inTrip:'');
+  if(inv)return inv;
+  if(g.orderNo)return 'Order '+g.orderNo+(g.orderKey?' · '+g.orderKey:'');
+  if(g.orders&&g.orders.length)return g.orders.join(', ');
+  return val(g.key);
+}
+function renderChips(r){
+  var box=$('dChips');box.textContent='';
+  if(r.mode==='month'){$('dFilters').style.display='none';return}
+  var by=r.byCustomer||{}, keys=sortCustKeys(Object.keys(by));
+  $('dFilters').style.display=(r.trips&&r.trips.length)?'flex':'none';
+  if(F.cust!=='ALL'&&keys.indexOf(F.cust)<0)F.cust='ALL';
+  var all=el('button','d-chip'+(F.cust==='ALL'?' on':''),'ทั้งหมด');all.type='button';all.setAttribute('aria-pressed',F.cust==='ALL'?'true':'false');all.appendChild(el('small','',num((r.totals||{}).trips)));
+  all.addEventListener('click',function(){F.cust='ALL';renderChips(LAST);renderTable(LAST)});box.appendChild(all);
+  keys.forEach(function(k){
+    var b=el('button','d-chip'+(F.cust===k?' on':''),k);b.type='button';b.setAttribute('aria-pressed',F.cust===k?'true':'false');b.appendChild(el('small','',num(by[k].trips)));
+    b.addEventListener('click',function(){F.cust=k;renderChips(LAST);renderTable(LAST)});box.appendChild(b);
+  });
+}
+function passFilter(g){
+  if(F.cust!=='ALL'&&g.customer!==F.cust)return false;
+  if(F.st==='TODO_SCAN'){if(!(g.status==='PASS'&&(g.scanStatus==='NONE'||g.scanStatus==='PARTIAL')))return false}
+  else if(F.st!=='ALL'&&g.status!==F.st)return false;
+  if(F.q){
+    var hay=[g.customer,g.dest,g.invoice,g.orderNo,g.orderKey,(g.orders||[]).join(' '),g.truck,g.reason,g.dock,g.forwarder].map(function(x){return val(x,'')}).join(' ').toLowerCase();
+    if(hay.indexOf(F.q)<0)return false;
+  }
+  return true;
+}
+function renderTable(r){
+  var box=$('dList');box.textContent='';
+  if(r.mode==='month'){
+    $('dListTitle').firstChild.textContent='สรุปตัวเลขรายวัน ';$('dListCount').textContent='';
+    var keys=Object.keys(r.days||{}).sort();
+    if(!keys.length){box.appendChild(el('div','d-empty','ไม่มีรายการส่งในเดือนนี้'));return}
+    var tw=el('div','d-tw'),t=el('table','d-tbl');
+    t.innerHTML='<thead><tr><th scope="col">วันที่</th><th scope="col">รายการ</th><th scope="col">ผ่าน</th><th scope="col">ไม่ผ่าน</th><th scope="col">รอตรวจ</th><th scope="col">สแกนครบ</th><th scope="col">เสร็จสมบูรณ์</th><th scope="col">Qty</th><th scope="col">% ผ่าน</th></tr></thead>';
+    var tb=document.createElement('tbody');
+    keys.forEach(function(d){
+      var v=r.days[d],tr=el('tr','d-click');tr.title='คลิกดูรายวัน';rowButton(tr,function(){gotoDay(d)},'ดูรายวัน '+d);
+      [d,num(v.trips),num(v.pass),num(v.fail),num(v.pending),num(v.scanDone)+'/'+(num(v.scanDone)+num(v.scanPartial)+num(v.scanNone)),num(v.complete),num(v.qty),num(v.passRate)+'%']
+        .forEach(function(x,i){tr.appendChild(el('td',i?'d-num':'',x))});
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);tw.appendChild(t);box.appendChild(tw);return;
+  }
+  $('dListTitle').firstChild.textContent='รายการส่ง ';
+  var all=r.trips||[];
+  if(!all.length){
+    var e=el('div','d-empty');
+    e.appendChild(el('b','',r.bounds?'ไม่มีรายการส่งในวันนี้':'ยังไม่มีแผนในระบบ'));
+    e.appendChild(document.createTextNode(r.bounds?'ถ้าวันนี้ไม่มีแผน ให้กด "ยืนยันไม่มีแผน" ด้านบน (ข้อมูลแผนมีช่วง '+r.bounds.min+' – '+r.bounds.max+')':'อัปโหลดไฟล์แผนที่เมนู "นำเข้า Plan" ก่อน'));
+    box.appendChild(e);$('dListCount').textContent='';return;
+  }
+  var rows=all.filter(passFilter);
+  $('dListCount').textContent='('+rows.length+' / '+all.length+')';
+  if(!rows.length){box.appendChild(el('div','d-empty','ไม่พบรายการที่ตรงกับตัวกรอง'));return}
+  var tw2=el('div','d-tw'),t2=el('table','d-tbl');
+  t2.innerHTML='<thead><tr><th scope="col">เวลา</th><th scope="col">ลูกค้า</th><th scope="col">ปลายทาง</th><th scope="col">Invoice / Order</th><th scope="col">Qty</th><th scope="col">Pick</th><th scope="col">Doc</th><th scope="col">สแกน</th><th scope="col">สถานะ</th><th scope="col">เหตุผล</th></tr></thead>';
+  var tb2=document.createElement('tbody');
+  rows.forEach(function(g){
+    var tr=document.createElement('tr');
+    function td(x,c){var c2=el('td',c||'',x);tr.appendChild(c2);return c2}
+    td(val(g.time),'d-num');td(val(g.customer));td(val(g.dest)+(g.dock?' · '+g.dock:''));td(tripLabel(g));td(g.qty!=null?num(g.qty):'—','d-num');
+    td('').appendChild(badge('trip',g.pickStatus));td('').appendChild(badge('trip',g.docStatus));
+    var sc=td('','d-scancell');
+    var kind=g.scanPick&&g.scanDoc?'สแกน Pick List + เอกสาร':g.scanPick?'สแกน Pick List':g.scanDoc?'สแกนเอกสารลูกค้า':'ยังไม่สแกน';
+    sc.appendChild(badge('tscan',g.scanStatus||'NA',g.scanStatus==='NA'&&!g.scanPick?undefined:kind));
+    if(g.scanTotal)sc.appendChild(el('span','d-sub',num(g.scanDone)+'/'+num(g.scanTotal)+' รายการเอกสาร'+(g.scanBad?' · ไม่ตรง '+num(g.scanBad):'')));
+    td('').appendChild(badge('trip',g.status));
+    var rs=td('');var rd=el('div','d-reason',val(g.reason));rd.title=val(g.reason,'');rs.appendChild(rd);
+    tb2.appendChild(tr);
+  });
+  t2.appendChild(tb2);tw2.appendChild(t2);box.appendChild(tw2);
+}
+
+/* ---------- โหลด / ส่งออก ---------- */
+function setLoading(on){$('dRoot').classList[on?'add':'remove']('d-loading');$('dLoad').disabled=on}
+function showErr(m){var e=$('dErr');e.style.display=m?'block':'none';e.textContent=m||''}
+function renderAll(r){
+  renderKpis(r.totals);
+  if(r.mode==='month')renderMonthOverview(r);else renderDayOverview(r);
+  renderCharts(r);renderChips(r);renderTable(r);
+}
+var BUSY=false;
+function load(keepFilters,silent){
+  var date=$('dDate').value;
+  if(!date){showErr('เลือกวันที่ก่อน');return}
+  if(BUSY)return;BUSY=true;
+  if(!silent){showErr('');setLoading(true);$('dHint').textContent='กำลังโหลด…'}
+  if(!keepFilters){F={cust:'ALL',st:'ALL',q:''};$('dStatus').value='ALL';$('dSearch').value=''}
+  srv('getDashboard',[TOKEN,{mode:MODE,date:date,fresh:!silent}]).then(function(r){
+    if(authFail(r))return;
+    if(!r||!r.ok){if(!silent)showErr((r&&r.error)||'โหลดไม่สำเร็จ');return}
+    showErr('');LAST=r;renderAll(r);
+    $('dHint').textContent=(r.mode==='month'?'ช่วง ':'วันที่ ')+val(r.from)+(r.mode==='month'?' – '+val(r.to):'')+' · สร้างเมื่อ '+val(r.generatedAt)+(r.bounds?' · Plan มีข้อมูล '+r.bounds.min+' – '+r.bounds.max:' · ยังไม่มีข้อมูล Plan')+' · v'+val(r.version,'');
+  }).catch(function(e){if(!silent)showErr(e.message||String(e))}).then(function(){BUSY=false;if(!silent)setLoading(false)});
+}
+function exportCsv(){
+  var date=$('dDate').value;if(!date){showErr('เลือกวันที่ก่อน');return}
+  $('dCsv').disabled=true;
+  srv('getDailyReportRows',[TOKEN,{date:date,mode:MODE}]).then(function(r){
+    if(authFail(r))return;if(!r||!r.ok){showErr((r&&r.error)||'ส่งออกไม่สำเร็จ');return}
+    var cols=['date','customer','status','pickStatus','docStatus','scanStatus','scanPick','scanDoc','scanDone','scanTotal','scanBad','time','destination','invoice','inTrip','orderNo','orderKey','orders','dock','truck','seal','forwarder','qty','planRows','incomplete','missing','reason'];
+    var lines=[cols.join(',')];
+    (r.rows||[]).forEach(function(row){lines.push(cols.map(function(c){var v=row[c]==null?'':String(row[c]);if(/[",\n]/.test(v))v='"'+v.replace(/"/g,'""')+'"';return v}).join(','))});
+    var blob=new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='OEM_Report_'+(MODE==='month'?date.slice(0,7):date)+'.csv';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},1500);
+  }).catch(function(e){showErr(e.message||String(e))}).then(function(){$('dCsv').disabled=false});
+}
+
+Array.prototype.forEach.call(document.querySelectorAll('#dMode button'),function(b){b.addEventListener('click',function(){setMode(b.getAttribute('data-mode'))})});
+$('dLoad').addEventListener('click',function(){load()});
+$('dCsv').addEventListener('click',exportCsv);
+$('dStatus').addEventListener('change',function(){F.st=this.value;if(LAST)renderTable(LAST)});
+$('dSearch').addEventListener('input',function(){F.q=this.value.trim().toLowerCase();if(LAST)renderTable(LAST)});
+setInterval(function(){
+  if(!$('dAuto').checked||document.hidden||BUSY||!LAST||LAST.mode!=='day'||$('dModal'))return;
+  load(true,true);
+},60000);
+var n=new Date();$('dDate').value=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());
+try{buildSideNav('dash',USER,APP_URL||'')}catch(e){}
+srv('getAppUrl',[]).then(function(u){APP_URL=u||location.href.split('?')[0];try{buildSideNav('dash',USER,APP_URL)}catch(e){}load()})
+  .catch(function(){try{buildSideNav('dash',USER,'')}catch(e){}load()});
+})();
+</script>
+</body>
+</html>

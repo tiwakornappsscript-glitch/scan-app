@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOKOHAMA · Verify OEM — Scan Checklist</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Shared') ?>
+  <style>
+    .scan-input{
+      font-size:1.2rem;letter-spacing:.03em;padding:14px 16px;border:2px solid var(--line);
+      border-radius:14px;width:100%;background:#fff;
+    }
+    .scan-input:focus{outline:none;border-color:rgba(200,16,46,.5);box-shadow:0 0 0 4px rgba(200,16,46,.1)}
+    .flash{
+      border-radius:14px;padding:14px 16px;margin:10px 0;font-weight:700;font-size:1.05rem;
+      border:1px solid var(--line);min-height:52px;display:flex;align-items:center;gap:10px;
+      transition:background .15s,border-color .15s;
+    }
+    .flash.ok{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
+    .flash.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+    .flash.bad{background:#fef2f2;border-color:#fca5a5;color:#9f1239}
+    .flash.muted{background:#f8fafc;color:var(--mut);font-weight:500}
+    .trip-meta{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.88rem;color:var(--mut);margin:6px 0 12px}
+    .trip-meta b{color:var(--ink)}
+    .chk-group{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+    .chk-group h3{margin:0 0 8px;font-size:.95rem}
+    .chk-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:.86rem}
+    .chk-row:first-of-type{border-top:0}
+    .st-mini{font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 9px}
+    .st-mini.OK{background:#d1fae5;color:#065f46}
+    .st-mini.PARTIAL,.st-mini.UNCONFIRMED{background:#fef3c7;color:#92400e}
+    .st-mini.NONE{background:#fee2e2;color:#9f1239}
+    .st-mini.SKIP{background:#e5e7eb;color:#6b7280}
+    .todo-list{margin:8px 0 0;padding-left:18px;font-size:.86rem;color:#92400e}
+    .hist{max-height:220px;overflow:auto;font-size:.8rem;border:1px solid var(--line);border-radius:10px;background:#fafaf9}
+    .hist div{padding:6px 10px;border-bottom:1px solid var(--line)}
+    .hist div:last-child{border-bottom:0}
+    .opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:.86rem;color:var(--mut)}
+    .opts label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+    .scan-work{display:none}
+    .scan-work.on{display:block}
+    .scan-work.locked .scan-input,
+    .scan-work.locked .scan-actions{opacity:.45;pointer-events:none}
+    .scan-work.locked .scan-input{background:#f3f4f6}
+    .tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+    table.pk{border-collapse:collapse;width:100%;min-width:640px;font-size:.84rem}
+    table.pk th{background:#f6f5f3;text-align:left;padding:8px 10px;font-size:.74rem;color:var(--mut);white-space:nowrap}
+    table.pk td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+    .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.74rem;font-weight:700;background:#f3f4f6;color:#374151}
+    .pill.ok{background:var(--ok-bg);color:#047857}.pill.warn{background:var(--warn-bg);color:#b45309}
+    .btn.g{background:#0f766e;color:#fff;border-color:transparent}
+    .btn.g:hover:not(:disabled){filter:brightness(1.05)}
+    .sum-bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 12px}
+    .sum-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:.82rem;font-weight:700;border:1px solid var(--line);background:#fff}
+    .sum-chip.done{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
+    .sum-chip.todo{background:#fff7ed;border-color:#fdba74;color:#9a3412}
+    .sum-chip.all{background:#eff6ff;border-color:#93c5fd;color:#1e40af}
+    .pbar{height:8px;background:#e5e7eb;border-radius:999px;overflow:hidden;min-width:72px;margin-top:6px}
+    .pbar>i{display:block;height:100%;background:#0f766e;border-radius:999px}
+    .pbar.partial>i{background:#16a34a}
+    .pbar.empty>i{background:#16a34a;width:0}
+    .dup-ov{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+    .dup-box{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:22px 22px 18px;box-shadow:0 20px 50px rgba(0,0,0,.35);border-top:6px solid #d97706;text-align:center}
+    .dup-box .ic{font-size:2.4rem;line-height:1}
+    .dup-box h2{margin:8px 0 6px;font-size:1.3rem;color:#92400e}
+    .dup-box .m{font-size:1rem;font-weight:700;color:#1f2937;margin:0 0 6px;word-break:break-word}
+    .dup-box .c{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;background:#f3f4f6;border-radius:8px;padding:6px 8px;margin:8px 0;word-break:break-all;color:#374151}
+    .dup-box .h{font-size:.85rem;color:#6b7280;margin:0 0 14px}
+    .dup-box button{background:#d97706;color:#fff;border:0;border-radius:10px;padding:11px 28px;font-size:1rem;font-weight:700;cursor:pointer}
+    .dup-box button:focus-visible{outline:3px solid #fcd34d;outline-offset:2px}
+    tr.row-done{background:#f0fdf4}
+    tr.row-done td{color:#065f46}
+    tr.row-partial{background:#fffbeb}
+    .st-order{display:inline-block;font-size:.72rem;font-weight:800;padding:3px 10px;border-radius:999px;letter-spacing:.02em}
+    .st-order.DONE{background:#059669;color:#fff}
+    .st-order.PARTIAL{background:#f59e0b;color:#fff}
+    .st-order.WAIT{background:#e2e8f0;color:#475569}
+    .next-box{margin-top:10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border:1px dashed var(--line);font-size:.86rem}
+    .next-box b{color:var(--ink)}
+    .plant-h{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      margin:14px 0 8px;padding:8px 12px;border-radius:10px;
+      background:#111827;color:#fff;font-weight:700;font-size:.9rem;
+    }
+    .plant-h .meta{font-weight:500;font-size:.78rem;opacity:.85}
+    .plant-h:first-child{margin-top:4px}
+  
+    .scan-dock{
+      position:sticky;top:0;z-index:25;margin:0 0 14px;padding:14px 16px;
+      background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:16px;
+      box-shadow:0 8px 24px rgba(20,20,20,.08);backdrop-filter:blur(8px);
+    }
+    .scan-dock h2{margin:0 0 4px;font-size:1.05rem}
+    .kb-warn{
+      display:flex;align-items:flex-start;gap:10px;margin:8px 0 12px;padding:10px 12px;
+      background:#fff7ed;border:1px solid #fdba74;border-radius:12px;color:#9a3412;
+      font-size:.88rem;font-weight:600;line-height:1.4;
+    }
+    .kb-warn .ico{flex:0 0 22px;height:22px;border-radius:50%;background:#f97316;color:#fff;
+      display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;margin-top:1px}
+    .scan-dock .scan-input{font-size:1.25rem;padding:16px 18px;border-width:2px;border-color:rgba(200,16,46,.35)}
+    .scan-dock .scan-input:focus{border-color:#C8102E;box-shadow:0 0 0 4px rgba(200,16,46,.15)}
+    .scan-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+
+
+    .cust-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:12px 0}
+    .cbtn{font:inherit;text-align:left;cursor:pointer;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(20,20,20,.05);transition:transform .12s,border-color .12s;color:var(--ink);width:100%}
+    .cbtn:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(200,16,46,.35)}
+    .cbtn.on{border-color:var(--y);box-shadow:0 0 0 4px rgba(200,16,46,.10)}
+    .cbtn:disabled{cursor:default;background:#f3f4f6;opacity:.85}
+    .cbtn .cn{display:block;font-size:1.15rem;font-weight:700}
+    .cbtn .cm{display:block;font-size:.8rem;color:var(--mut);margin:4px 0 8px}
+    .cbtn .tag{display:inline-block;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:#ecfdf5;color:#065f46}
+    .cbtn .tag.todo{background:#fff7ed;color:#9a3412}
+    .cbtn .tag.skip{background:#e5e7eb;color:#6b7280}
+    .work-split{display:grid;grid-template-columns:1fr;gap:14px;margin-top:8px}
+    .work-split.has-trip{grid-template-columns:minmax(380px,5fr) minmax(0,6fr);gap:18px;align-items:start}
+    .work-split.has-trip #tripCol{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-radius:16px}
+    .work-split.has-trip #tripCol .trip-card{min-height:360px}
+    #boardCol{min-width:0}
+    #scanBoard>*{margin-top:0;margin-bottom:14px}
+    #scanBoard>*:last-child{margin-bottom:0}
+    #scanBoard .board-card,#scanBoard table{max-width:100%}
+    #scanBoard .board-card{overflow-x:auto}
+    .hist{max-height:none;min-height:80px}
+    @media(max-width:1100px){.work-split.has-trip{grid-template-columns:1fr}.work-split.has-trip #tripCol{position:static;max-height:none;overflow:visible}}
+    .trip-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 6px 20px rgba(20,20,20,.06);border-left:4px solid var(--y)}
+    .trip-card h2{margin:0 0 6px;font-size:1.1rem}
+    .board-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(20,20,20,.04)}
+    .scan-dock{border-left:4px solid var(--y)}
+
+</style>
+</head>
+<body>
+<div class="main">
+  <div class="top">
+    <div>
+      <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+      <h1>Scan Checklist</h1>
+      <p class="sub">ยิง QR บน Pick List เพื่อเปิดเที่ยว → สแกนเอกสารทีละลูกค้า — ช่องสแกนอยู่ด้านบนเสมอ</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="row">
+      <div style="min-width:210px">
+        <label class="lbl" for="dt">วันที่ตรวจ (Due Date)</label>
+        <input id="dt" type="date">
+      </div>
+      <div class="grow"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="optSound" aria-label="เปิดเสียง" checked> เสียง</label>
+        <label><input type="checkbox" id="optVibrate" aria-label="เปิดสั่น" checked> สั่น</label>
+      </div>
+      <button type="button" class="btn" id="btnRefBoard">รีเฟรชบอร์ด</button>
+    </div>
+  </div>
+
+  <!-- โซนยิงบาร์โค้ด — ด้านบนเสมอ (sticky) -->
+  <div id="scanWork" class="scan-work">
+    <div class="scan-dock" id="scanDock">
+      <h2 id="scanTitle">ยิงบาร์โค้ด / QR</h2>
+      <p class="hint" id="scanHint" style="margin:0 0 6px">เริ่มจาก QR บน Shipment Pick List (Call No.) เพื่อเปิดเที่ยว แล้วสแกนเอกสารของลูกค้านั้นให้ครบ</p>
+      <div class="kb-warn" id="kbWarn">
+        <span class="ico">!</span>
+        <div>
+          <strong>ก่อนสแกน:</strong> สลับภาษาคีย์บอร์ดเป็น <strong>English (EN)</strong> เท่านั้น
+          — ถ้าค้างภาษาไทย บาร์โค้ดจะอ่านผิด และระบบจับคู่เอกสารไม่ได้
+        </div>
+      </div>
+      <input id="code" aria-label="ช่องสแกนบาร์โค้ด" class="scan-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+        lang="en" inputmode="text" placeholder="ยิงบาร์โค้ดที่นี่ แล้วกด Enter — คีย์บอร์ดต้องเป็น EN" autofocus>
+      <div id="flash" class="flash muted">รอสแกน…</div>
+      <div class="scan-actions">
+        <button type="button" class="btn y" id="btnGo">บันทึก / เปิดเที่ยว</button>
+        <button type="button" class="btn g" id="btnConfirm" style="display:none">✓ ยืนยันครบเที่ยวนี้</button>
+        <button type="button" class="btn" id="btnCloseTrip" style="display:none">ปิดเที่ยวนี้</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="scanGate"></div>
+  <div id="custCards" class="cust-grid"></div>
+  <div id="workSplit" class="work-split">
+    <div id="tripCol" style="display:none">
+      <div id="tripPanel" class="trip-card">
+        <h2 id="tripHead">เที่ยว</h2>
+        <div class="trip-meta" id="tripMeta"></div>
+        <div id="chkList"></div>
+        <div id="todoBox"></div>
+        <h2 style="margin-top:14px;font-size:.95rem">ประวัติสแกนล่าสุด</h2>
+        <div class="hist" id="hist"></div>
+      </div>
+    </div>
+    <div id="boardCol">
+      <div id="scanBoard"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===== Session ===== */
+  var TOKEN = '', USER = null, APP_URL = '';
+  try {
+    TOKEN = sessionStorage.getItem('oemToken') || '';
+    USER = JSON.parse(sessionStorage.getItem('oemUser') || 'null');
+  } catch (e) {}
+  function goLogin() {
+    try { sessionStorage.clear(); } catch (e) {}
+    location.href = (APP_URL || location.href.split('?')[0]);
+  }
+  if (!TOKEN || !USER) { goLogin(); return; }
+  if (String(USER.role).toUpperCase() === 'VIEWER') {
+    location.href = (APP_URL || location.href.split('?')[0]) + '?page=dash';
+    return;
+  }
+
+  var $ = function (i) { return document.getElementById(i); };
+  function el(t, c, x) {
+    var e = document.createElement(t);
+    if (c) e.className = c;
+    if (x != null) e.textContent = x;
+    return e;
+  }
+  function srv(fn, args) {
+    return new Promise(function (ok, no) {
+      var r = google.script.run
+        .withSuccessHandler(function (x) { if (window.oemAuthExpired && oemAuthExpired(x)) return; ok(x); })
+        .withFailureHandler(function (e) { no(new Error((e && e.message) || e)); });
+      r[fn].apply(r, args || []);
+    });
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function base() { return APP_URL || location.href.split('?')[0]; }
+
+  /* ===== ScCore (sync กับ ScanCore.gs) ===== */
+  var ScCore = (function () {
+    function norm(s) { return String(s == null ? '' : s).replace(/[\u00a0\s]+/g, ' ').trim(); }
+    function dockNorm(s) { return String(s == null ? '' : s).toUpperCase().replace(/\s+/g, '').replace(/O/g, '0'); }
+    function partNorm(s) { return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+    /** '1S YOK1AS6B3808' / '1P1P YOK1AP0A0353' -> '1SYOK1AS6B3808' */
+    function keyNorm(s) {
+      return String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(1[A-Z])\1(?=YOK1A)/, '$1');
+    }
+
+    /**
+     * แยกชนิดรหัสที่สแกน
+     * PICKLIST | LABEL | KEY | PDS | MITSU_ORDER | MITSU_PART | MITSU_PDS | ISUZU_DN | ISUZU_ORDER | HONDA_DOC | NISSAN_DN | NISSAN_LABEL | UNKNOWN
+     */
+    function parse(raw) {
+      var s = norm(raw).replace(/\*/g, ''), compact = s.replace(/\s+/g, ''), m;
+
+      // Pick List Call No. (ทุกลูกค้า) 57R0036698
+      if ((m = compact.match(/^(\d{2}R\d{7})(?:(\d{4}-\d{3}))?$/i))) {
+        return { type: 'PICKLIST', callNo: m[1].toUpperCase(), delivery: m[2] || '' };
+      }
+
+      // Toyota Kanban LABEL
+      if ((m = s.match(/^([A-Z])([A-Z][0-9O])\s*(\d{10})\s*([0-9A-Z]{12})(\d{4})\/(\d{4})(\d{7})\s*YOK1A/i))) {
+        return {
+          type: 'LABEL', dock: dockNorm(m[2]), order: m[3], part: m[4].toUpperCase(),
+          seq: +m[5], of: +m[6], pack: +m[7]
+        };
+      }
+      // compact Toyota label without spaces
+      if ((m = compact.match(/^([A-Z])([A-Z][0-9O])(\d{10})([0-9A-Z]{12})(\d{4})\/(\d{4})(\d{7})YOK1A/i))) {
+        return {
+          type: 'LABEL', dock: dockNorm(m[2]), order: m[3], part: m[4].toUpperCase(),
+          seq: +m[5], of: +m[6], pack: +m[7]
+        };
+      }
+
+      // Toyota KEY / SKID
+      if ((m = s.match(/^20\d{2}((?:1[A-Z]){1,2})\s*(YOK1A[0-9A-Z]{7})(\d{2})$/i))) {
+        return { type: 'KEY', orderKey: keyNorm(m[1] + m[2]), skid: +m[3] };
+      }
+      // Toyota PDS OrderKey
+      if ((m = s.match(/^((?:1[A-Z]){1,2})\s*(YOK1A[0-9A-Z]{7})$/i))) {
+        return { type: 'PDS', orderKey: keyNorm(m[1] + m[2]) };
+      }
+
+      // —— Mitsubishi ——
+      // DEL ORDER 91M6D01203
+      if (/^\d{2}[A-Z]\d[A-Z]\d{5}$/i.test(compact)) {
+        return { type: 'MITSU_ORDER', order: compact.toUpperCase() };
+      }
+      // Part 40312A020P / 40312A020PX / 40312D020PX
+      if (/^\d{5}[A-Z]\d{3}[A-Z]{0,3}$/i.test(compact)) {
+        return { type: 'MITSU_PART', part: partNorm(compact) };
+      }
+      // PDS supplier barcode Y112126082923636
+      if (/^Y\d{12,20}$/i.test(compact)) {
+        return { type: 'MITSU_PDS', barcode: compact.toUpperCase() };
+      }
+      // Composite label line: 91M6D01203-001-00390
+      if ((m = compact.match(/^(\d{2}[A-Z]\d[A-Z]\d{5})-\d{3}-\d{4,6}$/i))) {
+        return { type: 'MITSU_ORDER', order: m[1].toUpperCase() };
+      }
+
+      // —— Isuzu ——
+      // Delivery Note header T391690001
+      if (/^T\d{8,12}$/i.test(compact)) {
+        return { type: 'ISUZU_DN', dn: compact.toUpperCase() };
+      }
+      // Order EDT8399264 / KK68073138
+      if (/^(EDT|KK)[0-9A-Z]{6,12}$/i.test(compact)) {
+        return { type: 'ISUZU_ORDER', order: compact.toUpperCase() };
+      }
+      // Part numeric long 7553146440
+      if (/^\d{10}$/.test(compact)) {
+        return { type: 'ISUZU_PART', part: compact };
+      }
+
+      // —— Honda —— (Delivery Sheet ไม่มีบาร์โค้ด: พิมพ์/ยิงเลข Invoice HO… หรือ Order No. 12 หลัก)
+      // บาร์โค้ดจริงบน Delivery Sheet: หัวกระดาษ 01+วันที่(8)+00000+Invoice  |  รายการ 01+Order(12)+จำนวน(7)
+      if ((m = compact.match(/^01(\d{8})\d{5}(HO\d{8})$/i))) return { type: 'HONDA_DOC', ref: m[2].toUpperCase() };
+      if ((m = compact.match(/^01(\d{12})(\d{7})$/))) return { type: 'HONDA_DOC', ref: m[1], qty: +m[2] };
+      // บาร์โค้ดจริงบน Delivery Sheet: หัวกระดาษ 01+วันที่(8)+00000+Invoice | รายการ 01+Order(12)+จำนวน(7)
+      if ((m = compact.match(/^01(\d{8})\d{5}(HO\d{8})$/i))) return { type: 'HONDA_DOC', ref: m[2].toUpperCase() };
+      if ((m = compact.match(/^01(\d{12})(\d{7})$/))) return { type: 'HONDA_DOC', ref: m[1], qty: +m[2] };
+      if (/^HO\d{8}$/i.test(compact)) return { type: 'HONDA_DOC', ref: compact.toUpperCase() };
+      if (/^\d{12}$/.test(compact)) return { type: 'HONDA_DOC', ref: compact };
+      if ((m = compact.match(/^(\d{5})-(\d{5})-(\d{2})$/))) return { type: 'HONDA_DOC', ref: m[1] + m[2] + m[3] };
+
+      // —— Nissan ——
+      // Delivery Note No. 6WH1016UNI46500 (= Plant+Dock+01+RAN+00)
+      if ((m = compact.match(/^(\d[A-Z]{2}\d\d{2})(\d[A-Z]{3}\d{3})(\d{2})$/i))) {
+        return { type: 'NISSAN_DN', dn: compact.toUpperCase(), ran: m[2].toUpperCase() };
+      }
+      // Serial No. บนป้าย S66UNI46501 (S + Plant + RAN + ลำดับ) — รับแบบมีหาง _ _ _ จำนวน
+      if ((m = compact.match(/^S(\d)(\d[A-Z]{3}\d{3})(\d{2})(?:_+\d*)?$/i))) {
+        return { type: 'NISSAN_LABEL', ran: m[2].toUpperCase(), seq: +m[3] };
+      }
+
+      return { type: 'UNKNOWN', raw: s };
+    }
+
+    /** นำผลตัดสินที่ "นับ" ไปใส่ acc (ใช้ร่วมกันทั้ง Client และ Server) */
+    function apply(p, v, acc) {
+      if (v.forOrder) p.forOrder = v.forOrder;
+      if (v.asPart) acc.push({ type: 'MITSU_PART', part: v.asPart });
+      else acc.push(p);
+    }
+
+    function findGroup(trip, p) {
+      for (var i = 0; i < trip.groups.length; i++) {
+        var g = trip.groups[i];
+        if (p.type === 'LABEL' && g.order === p.order && g.dock === p.dock) return g;
+        if ((p.type === 'KEY' || p.type === 'PDS') && g.orderKey === p.orderKey) return g;
+        if ((p.type === 'MITSU_ORDER' || p.type === 'ISUZU_ORDER') && g.order === p.order) return g;
+        if (p.type === 'HONDA_DOC' && (g.order === p.ref || (g.refs && g.refs.indexOf(p.ref) >= 0))) return g;
+        if (p.type === 'NISSAN_LABEL' && g.order === p.ran) return g;
+        if (p.type === 'NISSAN_DN' && g.orderKey && g.orderKey === p.dn) return g;
+        if (p.type === 'MITSU_PART') {
+          for (var j = 0; j < g.parts.length; j++) {
+            if (g.parts[j].part === p.part) return g;
+          }
+        }
+        if (p.type === 'ISUZU_PART') {
+          for (var k = 0; k < g.parts.length; k++) {
+            if (g.parts[k].part === p.part || g.parts[k].part.indexOf(p.part) === 0) return g;
+          }
+        }
+      }
+      return null;
+    }
+
+    function count(acc, fn) {
+      var n = 0;
+      for (var i = 0; i < acc.length; i++) if (fn(acc[i])) n++;
+      return n;
+    }
+
+    function keyTotal(acc, orderKey) {
+      var t = null;
+      for (var i = 0; i < acc.length; i++) {
+        if (acc[i].type === 'KEYTOTAL' && acc[i].orderKey === orderKey) t = acc[i].total;
+      }
+      return t;
+    }
+
+    /**
+     * ตัดสินการสแกนหนึ่งครั้ง
+     * verdict = OK | WARN (นับ) หรือ DUP | OVER | WRONG_TRIP | UNKNOWN | SKIP (ไม่นับ)
+     */
+    function classify(p, trip, acc) {
+      var cust = String(trip.customer || 'TOYOTA').toUpperCase();
+      var copies = trip.keyCopies || 2, g;
+
+      if (p.type === 'UNKNOWN') {
+        return {
+          verdict: 'UNKNOWN',
+          msg: 'อ่านชนิดรหัสไม่ได้ — ยิงบาร์โค้ด Order / Part / เอกสารของ ' + cust
+        };
+      }
+
+      if (p.type === 'PICKLIST') {
+        return p.callNo === trip.callNo
+          ? { verdict: 'DUP', msg: 'Pick List ใบนี้เปิดเที่ยวอยู่แล้ว' }
+          : { verdict: 'WRONG_TRIP', msg: 'Pick List Call No. ' + p.callNo + ' ไม่ใช่เที่ยวนี้ (' + trip.callNo + ')' };
+      }
+
+      // ========== TOYOTA ==========
+      if (cust === 'TOYOTA') {
+        g = findGroup(trip, p);
+        if (p.type === 'LABEL') {
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'ป้ายของ Order ' + p.order + ' Dock ' + p.dock + ' ไม่อยู่ในเที่ยวนี้' };
+          var part = null, i;
+          for (i = 0; i < g.parts.length; i++) if (g.parts[i].part === p.part) part = g.parts[i];
+          if (!part) return { verdict: 'WRONG_TRIP', msg: 'Part ' + p.part + ' ไม่อยู่ใน Order ' + g.order + ' Dock ' + g.dock + ' ของเที่ยวนี้' };
+          if (p.seq < 1 || p.seq > p.of) return { verdict: 'UNKNOWN', msg: 'ลำดับป้ายไม่ถูกต้อง ' + p.seq + '/' + p.of };
+          if (count(acc, function (a) {
+            return a.type === 'LABEL' && a.order === p.order && a.dock === p.dock && a.part === p.part && a.seq === p.seq;
+          })) {
+            return { verdict: 'DUP', msg: 'ป้ายใบนี้สแกนแล้ว (Part ' + p.part + ' ' + p.seq + '/' + p.of + ')' };
+          }
+          var warn = '';
+          if (p.pack) {
+            if (part.qty % p.pack !== 0) warn = 'ยอดแผน ' + part.qty + ' หารด้วยแพ็ก ' + p.pack + ' ไม่ลงตัว';
+            else if (part.qty / p.pack !== p.of) warn = 'ป้ายระบุ ' + p.of + ' ใบ แต่แผน ' + part.qty + ' ต้องใช้ ' + (part.qty / p.pack) + ' ใบ';
+          }
+          for (i = 0; i < acc.length && !warn; i++) {
+            var a = acc[i];
+            if (a.type === 'LABEL' && a.order === p.order && a.dock === p.dock && a.part === p.part && (a.of !== p.of || a.pack !== p.pack)) {
+              warn = 'ป้ายของ Part นี้ระบุจำนวนไม่ตรงกับใบก่อนหน้า';
+            }
+          }
+          return warn
+            ? { verdict: 'WARN', msg: warn, group: g.order + '|' + g.dock }
+            : { verdict: 'OK', msg: 'ป้าย ' + p.part + ' ' + p.seq + '/' + p.of, group: g.order + '|' + g.dock };
+        }
+        if (p.type === 'KEY') {
+          if (trip.skipKey) return { verdict: 'SKIP', msg: 'ใบ SKID ไม่ต้องสแกนสำหรับลูกค้านี้' };
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'ใบ KEY ' + p.orderKey + ' ไม่อยู่ในเที่ยวนี้' };
+          var c = count(acc, function (a) { return a.type === 'KEY' && a.orderKey === p.orderKey && a.skid === p.skid; });
+          var tot = keyTotal(acc, p.orderKey);
+          if (tot !== null && p.skid > tot) return { verdict: 'OVER', msg: 'KEY Skid ' + p.skid + ' เกินจำนวนที่ยืนยัน (' + tot + ')' };
+          if (c >= copies) return { verdict: 'OVER', msg: 'KEY Skid ' + p.skid + ' สแกนครบ ' + copies + ' สำเนาแล้ว' };
+          return { verdict: 'OK', msg: 'KEY Skid ' + p.skid + ' (สำเนาที่ ' + (c + 1) + '/' + copies + ')', group: g.order + '|' + g.dock };
+        }
+        if (p.type === 'PDS') {
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'PDS ' + p.orderKey + ' ไม่อยู่ในเที่ยวนี้' };
+          if (count(acc, function (a) { return a.type === 'PDS' && a.orderKey === p.orderKey; })) {
+            return { verdict: 'DUP', msg: 'PDS ใบนี้สแกนแล้ว' };
+          }
+          return { verdict: 'OK', msg: 'PDS Order ' + g.order + ' Dock ' + g.dock, group: g.order + '|' + g.dock };
+        }
+        return { verdict: 'WRONG_TRIP', msg: 'รหัสนี้ไม่ใช่เอกสาร Toyota ของเที่ยวนี้' };
+      }
+
+      // ========== MITSUBISHI ==========
+      if (cust === 'MITSUBISHI') {
+        // ยิง Part → นับ Label ของ Part นั้น (ครั้งเดียว)
+        if (p.type === 'MITSU_PART') {
+          g = findGroup(trip, p);
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'Part ' + p.part + ' ไม่อยู่ในเที่ยวนี้' };
+          if (count(acc, function (a) { return a.type === 'MITSU_PART' && a.part === p.part; })) {
+            return { verdict: 'DUP', msg: 'ป้าย Part ' + p.part + ' สแกนแล้ว' };
+          }
+          return { verdict: 'OK', msg: 'Part Tag ' + p.part, group: g.order + '|' + g.dock };
+        }
+        // ยิง DEL ORDER → ถ้า order มี part เดียว ถือว่าครบ label ของ order นั้นด้วยก็ได้ แต่หลัก ๆ นับเป็น order-level marker
+        // ใช้เป็นทางเลือก: mark ทุก part ของ order ที่ยังไม่สแกนไม่ได้ — ต้องยิง part
+        // ยอมรับเป็น PDS ทางเลือกถ้ายังไม่มี PDS
+        if (p.type === 'MITSU_ORDER') {
+          g = findGroup(trip, p);
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'DEL ORDER ' + p.order + ' ไม่อยู่ในเที่ยวนี้' };
+          // ถ้ายังไม่มี PDS ของ order นี้ ให้นับเป็น PDS
+          if (!count(acc, function (a) {
+            return (a.type === 'MITSU_PDS' || a.type === 'MITSU_ORDER_PDS') && a.order === p.order;
+          })) {
+            // เก็บเป็น MITSU_ORDER_PDS ใน acc ผ่านการ push แบบพิเศษ — classify คืน type เดิม แต่ summarize ดู MITSU_ORDER ด้วย
+            return { verdict: 'OK', msg: 'DEL ORDER / สรุป ' + p.order, group: g.order + '|' + g.dock, asPds: true };
+          }
+          // มี PDS แล้ว — ถ้า order มี part เดียวและยังไม่สแกน part ให้ถือเป็น label
+          if (g.parts.length === 1) {
+            var only = g.parts[0].part;
+            if (!count(acc, function (a) { return a.type === 'MITSU_PART' && a.part === only; })) {
+              return {
+                verdict: 'OK',
+                msg: 'ป้าย Order ' + p.order + ' (Part ' + only + ')',
+                group: g.order + '|' + g.dock,
+                asPart: only
+              };
+            }
+          }
+          return { verdict: 'DUP', msg: 'Order ' + p.order + ' สแกนไปแล้ว' };
+        }
+        if (p.type === 'MITSU_PDS') {
+          // barcode Y112... ไม่ผูก order — นับเป็น PDS ของทุก group ในเที่ยวที่ยังไม่มี
+          var need = [];
+          trip.groups.forEach(function (gr) {
+            if (!count(acc, function (a) {
+              return (a.type === 'MITSU_PDS' || a.type === 'MITSU_ORDER' || a.type === 'MITSU_ORDER_PDS') &&
+                (a.order === gr.order || a.type === 'MITSU_PDS');
+            })) need.push(gr.order);
+          });
+          // ถ้าเคยมี MITSU_PDS แล้ว = DUP
+          if (count(acc, function (a) { return a.type === 'MITSU_PDS'; })) {
+            return { verdict: 'DUP', msg: 'Part Delivery Summary สแกนแล้ว' };
+          }
+          return { verdict: 'OK', msg: 'Part Delivery Summary', group: trip.groups[0] ? trip.groups[0].order + '|' + trip.groups[0].dock : '' };
+        }
+        return { verdict: 'WRONG_TRIP', msg: 'รหัสนี้ไม่ใช่เอกสาร Mitsubishi ของเที่ยวนี้ (ยิง Part No. หรือ DEL ORDER หรือบาร์ PDS)' };
+      }
+
+      // ========== ISUZU ==========
+      if (cust === 'ISUZU') {
+        if (p.type === 'ISUZU_ORDER') {
+          g = findGroup(trip, p);
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'Order ' + p.order + ' ไม่อยู่ในเที่ยวนี้' };
+          if (count(acc, function (a) {
+            return (a.type === 'ISUZU_ORDER' || a.type === 'ISUZU_DN') && (a.order === p.order || a.forOrder === p.order);
+          })) {
+            return { verdict: 'DUP', msg: 'Delivery Note ของ Order ' + p.order + ' สแกนแล้ว' };
+          }
+          return { verdict: 'OK', msg: 'Delivery Note Order ' + p.order, group: g.order + '|' + g.dock };
+        }
+        if (p.type === 'ISUZU_DN') {
+          // DN number ไม่ผูก order โดยตรง — ถ้าเที่ยวมี order เดียว ถือว่าครบ
+          if (trip.groups.length === 1) {
+            var go = trip.groups[0].order;
+            if (count(acc, function (a) {
+              return (a.type === 'ISUZU_ORDER' && a.order === go) ||
+                (a.type === 'ISUZU_DN' && a.forOrder === go);
+            })) {
+              return { verdict: 'DUP', msg: 'Delivery Note สแกนแล้ว' };
+            }
+            return { verdict: 'OK', msg: 'Delivery Note ' + p.dn, group: go + '|' + trip.groups[0].dock, forOrder: go };
+          }
+          // หลาย order — ต้องยิง Order No. แทน
+          return {
+            verdict: 'UNKNOWN',
+            msg: 'เที่ยวนี้มีหลาย Order — ยิงบาร์โค้ด Order No. (EDT… / KK…) บนใบส่งสินค้าแทนเลข DN'
+          };
+        }
+        if (p.type === 'ISUZU_PART') {
+          g = findGroup(trip, p);
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'Part ' + p.part + ' ไม่อยู่ในเที่ยวนี้' };
+          // Part อย่างเดียวไม่พอ ต้องมี DN — แต่ถ้ายังไม่มี DN ของ order นี้ ให้ถือเป็น DN ด้วย
+          if (count(acc, function (a) {
+            return (a.type === 'ISUZU_ORDER' && a.order === g.order) ||
+              (a.type === 'ISUZU_DN' && a.forOrder === g.order);
+          })) {
+            return { verdict: 'DUP', msg: 'Delivery Note ของ Order ' + g.order + ' สแกนแล้ว' };
+          }
+          return {
+            verdict: 'OK',
+            msg: 'Delivery Note (Part ' + p.part + ') Order ' + g.order,
+            group: g.order + '|' + g.dock,
+            forOrder: g.order
+          };
+        }
+        return { verdict: 'WRONG_TRIP', msg: 'รหัสนี้ไม่ใช่เอกสาร Isuzu ของเที่ยวนี้ (ยิง Order No. หรือเลข Delivery Note)' };
+      }
+
+      // ========== HONDA ==========
+      if (cust === 'HONDA') {
+        if (p.type !== 'HONDA_DOC') return { verdict: 'WRONG_TRIP', msg: 'รหัสนี้ไม่ใช่เอกสาร Honda (ยิง/พิมพ์เลข Invoice HO… หรือ Order No. 12 หลัก บน Delivery Sheet)' };
+        g = findGroup(trip, p);
+        if (!g) return { verdict: 'WRONG_TRIP', msg: 'เลข ' + p.ref + ' ไม่อยู่ในเที่ยวนี้' };
+        if (count(acc, function (a) { return a.type === 'HONDA_DOC' && a.forOrder === g.order; })) {
+          return { verdict: 'DUP', msg: 'Delivery Sheet ของ Order ' + g.order + ' สแกนแล้ว' };
+        }
+        if (p.qty) {
+          var pq = 0; g.parts.forEach(function (pt) { pq += Number(pt.qty) || 0; });
+          if (pq && pq !== p.qty) return { verdict: 'WARN', msg: 'จำนวนในบาร์โค้ด ' + p.qty + ' ≠ แผน ' + pq, group: g.order + '|' + g.dock, forOrder: g.order };
+        }
+        if (p.qty) {
+          var pq = 0; g.parts.forEach(function (pt) { pq += Number(pt.qty) || 0; });
+          if (pq && pq !== p.qty) return { verdict: 'WARN', msg: 'จำนวนในบาร์โค้ด ' + p.qty + ' ≠ แผน ' + pq, group: g.order + '|' + g.dock, forOrder: g.order };
+        }
+        return { verdict: 'OK', msg: 'Delivery Sheet Order ' + g.order, group: g.order + '|' + g.dock, forOrder: g.order };
+      }
+
+      // ========== NISSAN ==========
+      if (cust === 'NISSAN') {
+        if (p.type === 'NISSAN_LABEL') {
+          g = findGroup(trip, p);
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'ป้าย RAN ' + p.ran + ' ไม่อยู่ในเที่ยวนี้' };
+          if (count(acc, function (a) { return a.type === 'NISSAN_LABEL' && a.ran === p.ran && a.seq === p.seq; })) {
+            return { verdict: 'DUP', msg: 'ป้ายใบนี้สแกนแล้ว (RAN ' + p.ran + ' ใบที่ ' + p.seq + ')' };
+          }
+          var expN = 0;
+          g.parts.forEach(function (pt) { expN += Number(pt.boxes) || 0; });
+          if (expN && p.seq > expN) return { verdict: 'OVER', msg: 'ป้ายใบที่ ' + p.seq + ' เกินจำนวนกล่องตาม Delivery Note (' + expN + ')' };
+          return { verdict: 'OK', msg: 'ป้าย RAN ' + p.ran + ' ใบที่ ' + p.seq + (expN ? '/' + expN : ''), group: g.order + '|' + g.dock };
+        }
+        if (p.type === 'NISSAN_DN') {
+          g = findGroup(trip, p);
+          if (!g) return { verdict: 'WRONG_TRIP', msg: 'Delivery Note ' + p.dn + ' ไม่อยู่ในเที่ยวนี้' };
+          if (count(acc, function (a) { return a.type === 'NISSAN_DN' && a.dn === p.dn; })) {
+            return { verdict: 'DUP', msg: 'Delivery Note ' + p.dn + ' สแกนแล้ว' };
+          }
+          return { verdict: 'OK', msg: 'Delivery Note ' + p.dn, group: g.order + '|' + g.dock };
+        }
+        return { verdict: 'WRONG_TRIP', msg: 'รหัสนี้ไม่ใช่เอกสาร Nissan (ยิง Serial No. บนป้าย หรือ Delivery Note No.)' };
+      }
+
+      return { verdict: 'UNKNOWN', msg: 'ไม่รองรับลูกค้า ' + cust };
+    }
+
+    /**
+     * สรุปความครบของเที่ยว
+     */
+    function summarize(trip, acc) {
+      var cust = String(trip.customer || 'TOYOTA').toUpperCase();
+      var copies = trip.keyCopies || 2;
+      var todo = [], groups = [];
+
+      // ---------- TOYOTA ----------
+      if (cust === 'TOYOTA') {
+        trip.groups.forEach(function (g) {
+          var tag = 'Order ' + g.order + ' Dock ' + g.dock;
+          var gs = {
+            order: g.order, dock: g.dock, orderKey: g.orderKey, keyDisp: g.keyDisp, dest: g.dest,
+            labels: [], key: {}, pds: {}
+          };
+          g.parts.forEach(function (pt) {
+            var L = acc.filter(function (a) {
+              return a.type === 'LABEL' && a.order === g.order && a.dock === g.dock && a.part === pt.part;
+            });
+            var pack = L.length ? L[0].pack : 0, of = L.length ? L[0].of : 0;
+            var exp = (pack && pt.qty % pack === 0) ? pt.qty / pack : (of || null);
+            var seqs = L.map(function (a) { return a.seq; }).sort(function (a, b) { return a - b; });
+            var missing = [];
+            if (exp) for (var s = 1; s <= exp; s++) if (seqs.indexOf(s) < 0) missing.push(s);
+            var row = { part: pt.part, planQty: pt.qty, pack: pack || null, expected: exp, got: seqs.length, missing: missing };
+            row.status = !L.length ? 'NONE' : (missing.length ? 'PARTIAL' : 'OK');
+            gs.labels.push(row);
+            if (!L.length) todo.push(tag + ': ป้าย ' + pt.part + ' ยังไม่ได้ยิง (แผน ' + pt.qty + ')');
+            else if (missing.length) todo.push(tag + ': ป้าย ' + pt.part + ' ขาดใบที่ ' + missing.join(', ') + ' (จาก ' + exp + ')');
+          });
+          if (trip.skipKey) {
+            gs.key = { status: 'SKIP' };
+          } else {
+            var K = {}, ks = acc.filter(function (a) { return a.type === 'KEY' && a.orderKey === g.orderKey; });
+            ks.forEach(function (a) { K[a.skid] = (K[a.skid] || 0) + 1; });
+            var skids = Object.keys(K).map(Number).sort(function (a, b) { return a - b; });
+            var tot = keyTotal(acc, g.orderKey);
+            var kmiss = [];
+            if (tot) for (var k = 1; k <= tot; k++) if ((K[k] || 0) < copies) kmiss.push(k);
+            gs.key = {
+              status: !skids.length ? 'NONE' : (tot === null ? 'UNCONFIRMED' : (kmiss.length ? 'PARTIAL' : 'OK'))
+            };
+            if (!skids.length) todo.push(tag + ': ยังไม่ได้ยิงใบ KEY');
+            else if (tot === null) todo.push(tag + ': ยืนยันจำนวน Skid');
+            else if (kmiss.length) todo.push(tag + ': KEY ขาด Skid ' + kmiss.join(', '));
+          }
+          var pc = count(acc, function (a) { return a.type === 'PDS' && a.orderKey === g.orderKey; });
+          gs.pds = { got: pc, status: pc ? 'OK' : 'NONE' };
+          if (!pc) todo.push(tag + ': ยังไม่ได้ยิง PDS');
+          groups.push(gs);
+        });
+        return { callNo: trip.callNo, customer: cust, groups: groups, todo: todo, complete: todo.length === 0 };
+      }
+
+      // ---------- MITSUBISHI ----------
+      if (cust === 'MITSUBISHI') {
+        var globalPds = count(acc, function (a) { return a.type === 'MITSU_PDS'; }) > 0;
+        trip.groups.forEach(function (g) {
+          var tag = 'Order ' + g.order + ' Dock ' + g.dock;
+          var gs = {
+            order: g.order, dock: g.dock, orderKey: '', keyDisp: '', dest: g.dest,
+            labels: [], key: { status: 'SKIP' }, pds: {}
+          };
+          g.parts.forEach(function (pt) {
+            var got = count(acc, function (a) {
+              return a.type === 'MITSU_PART' && a.part === pt.part;
+            }) || count(acc, function (a) {
+              // order scan ที่ asPart
+              return a.type === 'MITSU_ORDER' && a.order === g.order && g.parts.length === 1;
+            });
+            // also check synthetic: if MITSU_ORDER with single part was recorded, part counted via classify asPart on client
+            var Lgot = count(acc, function (a) { return a.type === 'MITSU_PART' && a.part === pt.part; });
+            var row = { part: pt.part, planQty: pt.qty, pack: null, expected: 1, got: Lgot, missing: Lgot ? [] : [1] };
+            row.status = Lgot ? 'OK' : 'NONE';
+            gs.labels.push(row);
+            if (!Lgot) todo.push(tag + ': Part Tag ' + pt.part + ' ยังไม่ได้ยิง');
+          });
+          var orderPds = globalPds || count(acc, function (a) {
+            return (a.type === 'MITSU_ORDER' || a.type === 'MITSU_ORDER_PDS' || a.type === 'MITSU_PDS') &&
+              (a.order === g.order || a.type === 'MITSU_PDS');
+          }) > 0;
+          // MITSU_ORDER counts as PDS for that order
+          var hasOrderScan = count(acc, function (a) {
+            return a.type === 'MITSU_ORDER' && a.order === g.order;
+          }) > 0;
+          var pdsOk = globalPds || hasOrderScan;
+          gs.pds = { got: pdsOk ? 1 : 0, status: pdsOk ? 'OK' : 'NONE' };
+          if (!pdsOk) todo.push(tag + ': ยังไม่ได้ยิง Part Delivery Summary / DEL ORDER');
+          groups.push(gs);
+        });
+        return { callNo: trip.callNo, customer: cust, groups: groups, todo: todo, complete: todo.length === 0 };
+      }
+
+      // ---------- ISUZU ----------
+      if (cust === 'ISUZU') {
+        trip.groups.forEach(function (g) {
+          var tag = 'Order ' + g.order + ' Dock ' + g.dock;
+          var gs = {
+            order: g.order, dock: g.dock, orderKey: '', keyDisp: '', dest: g.dest,
+            labels: [], key: { status: 'SKIP' }, pds: {}
+          };
+          // Isuzu: 1 Delivery Note ต่อ order (ไม่แยก label ทีละ part)
+          var dnOk = count(acc, function (a) {
+            return (a.type === 'ISUZU_ORDER' && a.order === g.order) ||
+              (a.type === 'ISUZU_DN' && (a.forOrder === g.order || trip.groups.length === 1)) ||
+              (a.type === 'ISUZU_PART' && a.forOrder === g.order);
+          }) > 0;
+          g.parts.forEach(function (pt) {
+            var row = {
+              part: pt.part, planQty: pt.qty, pack: null, expected: 1,
+              got: dnOk ? 1 : 0, missing: dnOk ? [] : [1],
+              status: dnOk ? 'OK' : 'NONE'
+            };
+            gs.labels.push(row);
+          });
+          gs.pds = { got: dnOk ? 1 : 0, status: dnOk ? 'OK' : 'NONE' };
+          if (!dnOk) todo.push(tag + ': ยังไม่ได้ยิง Delivery Note (Order ' + g.order + ')');
+          groups.push(gs);
+        });
+        return { callNo: trip.callNo, customer: cust, groups: groups, todo: todo, complete: todo.length === 0 };
+      }
+
+      // ---------- HONDA ----------
+      if (cust === 'HONDA') {
+        trip.groups.forEach(function (g) {
+          var tag = 'Order ' + g.order;
+          var gs = { order: g.order, dock: g.dock, orderKey: '', keyDisp: '', dest: g.dest, labels: [], key: { status: 'SKIP' }, pds: {} };
+          var ok = count(acc, function (a) { return a.type === 'HONDA_DOC' && a.forOrder === g.order; }) > 0;
+          g.parts.forEach(function (pt) {
+            gs.labels.push({ part: pt.part, planQty: pt.qty, pack: null, expected: 1, got: ok ? 1 : 0, missing: ok ? [] : [1], status: ok ? 'OK' : 'NONE' });
+          });
+          gs.pds = { got: ok ? 1 : 0, status: ok ? 'OK' : 'NONE' };
+          if (!ok) todo.push(tag + ': ยังไม่ได้ยิง/พิมพ์เลข Delivery Sheet (Invoice HO… หรือ Order No.)');
+          groups.push(gs);
+        });
+        return { callNo: trip.callNo, customer: cust, groups: groups, todo: todo, complete: todo.length === 0 };
+      }
+
+      // ---------- NISSAN ----------
+      if (cust === 'NISSAN') {
+        trip.groups.forEach(function (g) {
+          var tag = 'RAN ' + g.order;
+          var gs = { order: g.order, dock: g.dock, orderKey: g.orderKey || '', keyDisp: g.keyDisp || '', dest: g.dest, labels: [], key: { status: 'SKIP' }, pds: {} };
+          var exp = 0, names = [], qty = 0;
+          g.parts.forEach(function (pt) { exp += Number(pt.boxes) || 0; names.push(pt.part); qty += pt.qty; });
+          var seqs = [];
+          acc.forEach(function (a) { if (a.type === 'NISSAN_LABEL' && a.ran === g.order && seqs.indexOf(a.seq) < 0) seqs.push(a.seq); });
+          seqs.sort(function (x, y) { return x - y; });
+          var missing = [];
+          if (exp) for (var s = 1; s <= exp; s++) if (seqs.indexOf(s) < 0) missing.push(s);
+          var row = { part: names.join(' + '), planQty: qty, pack: null, expected: exp || null, got: seqs.length, missing: missing };
+          row.status = !seqs.length ? 'NONE' : (missing.length ? 'PARTIAL' : 'OK');
+          gs.labels.push(row);
+          if (!seqs.length) todo.push(tag + ': ยังไม่ได้ยิงป้าย (ต้องมี ' + (exp || '?') + ' ใบ)');
+          else if (missing.length) todo.push(tag + ': ป้ายขาดใบที่ ' + missing.join(', ') + ' (จาก ' + exp + ')');
+          var dnNeed = !!g.orderKey, dnOk = !dnNeed || count(acc, function (a) { return a.type === 'NISSAN_DN' && a.dn === g.orderKey; }) > 0;
+          gs.pds = { got: dnOk ? 1 : 0, status: dnOk ? 'OK' : 'NONE' };
+          if (!dnOk) todo.push(tag + ': ยังไม่ได้ยิง Delivery Note No. ' + (g.keyDisp || g.orderKey));
+          groups.push(gs);
+        });
+        return { callNo: trip.callNo, customer: cust, groups: groups, todo: todo, complete: todo.length === 0 };
+      }
+
+      return { callNo: trip.callNo, customer: cust, groups: [], todo: ['ไม่รองรับลูกค้า ' + cust], complete: false };
+    }
+
+    return {
+      parse: parse,
+      apply: apply,
+      classify: classify,
+      summarize: summarize,
+      keyNorm: keyNorm,
+      dockNorm: dockNorm,
+      partNorm: partNorm,
+      norm: norm
+    };
+  })();
+
+  /* ===== เสียง + สั่น ===== */
+  var audioCtx = null;
+  function getCtx() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, dur, gap, times, type) {
+    if (!$('optSound').checked) return;
+    var ctx = getCtx();
+    if (!ctx) return;
+    times = times || 1;
+    type = type || 'square';
+    var t0 = ctx.currentTime;
+    for (var i = 0; i < times; i++) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+      t0 += dur + (gap || 0.08);
+    }
+  }
+  function melody(notes) {
+    if (!$('optSound').checked) return;
+    var ctx = getCtx();
+    if (!ctx) return;
+    var t0 = ctx.currentTime;
+    notes.forEach(function (n) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = 'square';
+      o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + n[1]);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0); o.stop(t0 + n[1] + 0.02);
+      t0 += n[1] + (n[2] || 0.06);
+    });
+  }
+  function vibrate(pattern) {
+    if (!$('optVibrate').checked) return;
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+  }
+  function feedback(kind) {
+    // OK: บี๊บสูง 2 โน้ตสั้น × 2
+    // WARN/DUP: บี๊บสั้น 1 ครั้ง
+    // ERROR: เสียงต่ำยาว × 2
+    // OPEN / CONFIRM: 3 โน้ตหลายจังหวะ
+    if (kind === 'OK') {
+      melody([[880, 0.07, 0.05], [1175, 0.07, 0.12], [880, 0.07, 0.05], [1175, 0.07, 0]]);
+      vibrate([40, 40, 40]);
+    } else if (kind === 'WARN' || kind === 'DUP' || kind === 'SKIP') {
+      tone(520, 0.1, 0, 1);
+      vibrate(50);
+    } else if (kind === 'ERROR' || kind === 'OVER' || kind === 'UNKNOWN' || kind === 'WRONG_TRIP') {
+      tone(180, 0.35, 0.12, 2, 'sawtooth');
+      vibrate([120, 80, 120]);
+    } else if (kind === 'OPEN' || kind === 'CONFIRM') {
+      melody([[523, 0.09, 0.05], [659, 0.09, 0.05], [784, 0.18, 0]]);
+      vibrate([30, 40, 30, 40, 60]);
+    }
+  }
+
+  // จำค่าเสียง/สั่น
+  try {
+    var ss = sessionStorage.getItem('oemScanSound');
+    var sv = sessionStorage.getItem('oemScanVibrate');
+    if (ss === '0') $('optSound').checked = false;
+    if (sv === '0') $('optVibrate').checked = false;
+  } catch (e) {}
+  $('optSound').onchange = function () {
+    try { sessionStorage.setItem('oemScanSound', this.checked ? '1' : '0'); } catch (e) {}
+  };
+  $('optVibrate').onchange = function () {
+    try { sessionStorage.setItem('oemScanVibrate', this.checked ? '1' : '0'); } catch (e) {}
+  };
+
+  /* ===== State ===== */
+  var ST = {
+    gateReady: false,
+    selCust: '',
+    boardData: null,
+    trip: null,
+    acc: [],
+    history: [],
+    summary: null,
+    busy: false,
+    pending: [], // entries รอ flush
+    flushTimer: null
+  };
+
+  function setFlash(cls, msg) {
+    var f = $('flash');
+    f.className = 'flash ' + (cls || 'muted');
+    f.textContent = msg || '';
+  }
+
+  /* แถบความคืบหน้า 2 ขั้นของเที่ยวที่เปิดอยู่: ① สแกนรายการ (ครบกี่รายการ) ② ตรวจสอบ/บันทึกผลกับเซิร์ฟเวอร์ */
+  function renderScanProg() {
+    var cl = $('chkList');
+    if (!cl || !ST.trip) return;
+    var host = $('scanProg');
+    if (!host) {
+      host = el('div', ''); host.id = 'scanProg';
+      [['r', '① สแกนรายการ'], ['c', '② ตรวจสอบและบันทึกผล']].forEach(function (x) {
+        var b = el('div', 'pgs'); b.appendChild(el('div', 'pgs-h', x[1]));
+        var m = el('div', 'pgs-m'); m.id = 'scanProg_' + x[0]; b.appendChild(m); host.appendChild(b);
+      });
+      cl.parentNode.insertBefore(host, cl);
+    }
+    var pg = ST.prog || { done: 0, total: 0 };
+    oemProgress($('scanProg_r'), pg.total ? pg.done / pg.total * 100 : 0,
+      pg.total ? ('สแกนครบ ' + pg.done + ' / ' + pg.total + ' รายการ' + (pg.done >= pg.total ? ' — ครบแล้ว' : '')) : 'ยังไม่มีรายการให้สแกน');
+    var m = $('scanProg_c'), n = (ST.pending || []).length, p;
+    if (ST.flushing) {
+      oemProgress(m, 0, 'กำลังบันทึกและตรวจกับแผน…'); p = m.querySelector('.prog');
+      if (p) { p.classList.add('ind'); p.classList.remove('bad'); }
+      var pc = m.querySelector('.prog-pct'); if (pc) pc.textContent = '…';
+      return;
+    }
+    if (ST.lastFail) { oemProgress(m, 100, 'บันทึกไม่สำเร็จ — เก็บไว้ ' + n + ' รายการ จะลองส่งใหม่'); p = m.querySelector('.prog'); if (p) { p.classList.remove('ind'); p.classList.add('bad'); } return; }
+    if (n) { oemProgress(m, 0, 'รอส่ง ' + n + ' รายการ'); p = m.querySelector('.prog'); if (p) p.classList.remove('ind', 'bad'); return; }
+    var saved = (ST.history || []).length > 0 || (pg.done > 0);
+    oemProgress(m, saved ? 100 : 0, saved ? 'บันทึกและตรวจแล้ว — ผลล่าสุดตรงกับเซิร์ฟเวอร์' : 'ยังไม่มีรายการที่สแกน');
+    p = m.querySelector('.prog'); if (p) p.classList.remove('ind', 'bad');
+  }
+
+  function renderTrip() {
+    var tripCol = $('tripCol');
+    var split = $('workSplit');
+    if (!ST.trip) {
+      if ($('tripPanel')) $('tripPanel').style.display = 'none';
+      if (tripCol) tripCol.style.display = 'none';
+      if (split) split.classList.remove('has-trip');
+      $('btnCloseTrip').style.display = 'none';
+      $('btnConfirm').style.display = 'none';
+      $('scanTitle').textContent = 'ยิงบาร์โค้ด / QR เพื่อเปิดเที่ยว';
+      $('scanHint').textContent = 'เริ่มจาก QR บน Shipment Pick List (Call No.) — ช่องนี้อยู่ด้านบนเสมอ';
+      return;
+    }
+    if ($('tripPanel')) $('tripPanel').style.display = '';
+    if (tripCol) tripCol.style.display = '';
+    if (split) split.classList.add('has-trip');
+    $('btnCloseTrip').style.display = '';
+    var t = ST.trip;
+    $('tripHead').textContent = 'เที่ยว ' + t.callNo + ' · Invoice ' + t.invoice + (t.inTrip !== '' && t.inTrip != null ? '-' + t.inTrip : '');
+    $('scanTitle').textContent = 'กำลังสแกนเที่ยว ' + t.callNo;
+    var cust = String(t.customer || 'TOYOTA').toUpperCase();
+    var hint = t.docsHint || '';
+    if (!hint) {
+      if (cust === 'MITSUBISHI') hint = 'ยิง Part No. บน Part Tag + DEL ORDER / Part Delivery Summary';
+      else if (cust === 'ISUZU') hint = 'ยิง Order No. (EDT…/KK…) หรือเลข Delivery Note (T…)';
+      else if (cust === 'NISSAN') hint = 'ยิง Serial No. บนป้ายทุกใบ + Delivery Note No.';
+      else if (cust === 'HONDA') hint = 'ยิงบาร์โค้ดบน Delivery Sheet (หัวกระดาษหรือรายการ) หรือพิมพ์เลข Invoice HO…';
+      else hint = 'ยิง Part Tag (Kanban) และ PDS' + (t.skipKey ? ' · ไม่ต้องสแกน SKID' : '');
+    } else {
+      hint = 'ยิง: ' + hint;
+    }
+    $('scanHint').textContent = hint + ' · ลูกค้า ' + cust;
+    var meta = $('tripMeta');
+    meta.textContent = '';
+    [['ปลายทาง', t.dest], ['ทะเบียน', t.truck], ['Seal', t.seal], ['Forwarder', t.forwarder]].forEach(function (x) {
+      if (!x[1]) return;
+      var s = el('span', '', '');
+      s.appendChild(document.createTextNode(x[0] + ': '));
+      s.appendChild(el('b', '', x[1]));
+      meta.appendChild(s);
+    });
+
+    var sum = ST.summary || ScCore.summarize(t, ST.acc);
+    ST.summary = sum;
+    var box = $('chkList');
+    box.textContent = '';
+    var pgDone = 0, pgTot = 0;
+    (sum.groups || []).forEach(function (g) {
+      var card = el('div', 'chk-group');
+      card.appendChild(el('h3', '', 'Order ' + g.order + ' · Dock ' + g.dock + (g.keyDisp ? ' · ' + g.keyDisp : '')));
+      var cu = String(t.customer || '').toUpperCase();
+      (cu === 'HONDA' ? [] : g.labels).forEach(function (L) {
+        pgTot++; if (L.status === 'OK') pgDone++;
+        var row = el('div', 'chk-row');
+        var left = el('div', '', ({ TOYOTA: 'Kanban', NISSAN: 'Part Tag', MITSUBISHI: 'Part Tag' }[cu] || 'ป้าย') + ' ' + L.part + ' · แผน ' + L.planQty + (L.expected ? ' · ต้อง ' + L.expected + ' ใบ' : ''));
+        if (L.missing && L.missing.length) left.appendChild(el('div', 'sub', 'ขาดใบที่ ' + L.missing.join(', ')));
+        row.appendChild(left);
+        row.appendChild(el('span', 'st-mini ' + L.status, L.status === 'OK' ? 'ครบ ' + L.got : (L.status === 'PARTIAL' ? L.got + '/' + L.expected : 'ยังไม่มี')));
+        card.appendChild(row);
+      });
+      if (!t.skipKey && cu !== 'HONDA' && cu !== 'NISSAN') {
+        var kr = el('div', 'chk-row');
+        pgTot++; if (g.key.status === 'OK') pgDone++;
+        kr.appendChild(el('div', '', 'KEY / SKID'));
+        kr.appendChild(el('span', 'st-mini ' + g.key.status, g.key.status));
+        card.appendChild(kr);
+      }
+      var pr = el('div', 'chk-row');
+      pr.appendChild(el('div', '', cu === 'HONDA' ? 'Delivery Sheet' + (g.labels[0] ? ' · แผน ' + g.labels[0].planQty : '') : ({ NISSAN: 'Delivery Note', ISUZU: 'Delivery Note', MITSUBISHI: 'Part Delivery Summary' }[cu] || 'PDS')));
+      pr.appendChild(el('span', 'st-mini ' + g.pds.status, g.pds.status === 'OK' ? 'ครบ' : 'ยังไม่มี'));
+      pgTot++; if (g.pds.status === 'OK') pgDone++;
+      card.appendChild(pr);
+      box.appendChild(card);
+    });
+    ST.prog = { done: pgDone, total: pgTot };
+    renderScanProg();
+
+    var tb = $('todoBox');
+    tb.textContent = '';
+    if (sum.complete) {
+      tb.appendChild(el('div', 'banner ok', 'สแกนครบทุกรายการในเที่ยวนี้แล้ว — กด «ยืนยันครบเที่ยวนี้» เพื่อปิดสถานะ'));
+      $('btnConfirm').style.display = '';
+    } else {
+      $('btnConfirm').style.display = 'none';
+      if (sum.todo && sum.todo.length) {
+        var ul = el('ul', 'todo-list');
+        sum.todo.slice(0, 12).forEach(function (m) { ul.appendChild(el('li', '', m)); });
+        tb.appendChild(ul);
+      }
+    }
+
+    var h = $('hist');
+    h.textContent = '';
+    (ST.history || []).slice().reverse().slice(0, 30).forEach(function (x) {
+      var line = el('div', '', (x.at || '') + '  ' + (x.result || '') + '  ' + (x.raw || ''));
+      h.appendChild(line);
+    });
+  }
+
+  function closeTrip(ask) {
+    if (ask && ST.summary && ST.summary.complete) {
+      if (!confirm('สแกนครบแล้ว แต่ยังไม่ได้กดยืนยัน — ปิดเที่ยวโดยไม่ mark ScanStatus?\n(ถ้าต้องการบันทึกสถานะ ให้กด «ยืนยันครบเที่ยวนี้» ก่อน)')) return;
+    }
+    ST.trip = null;
+    ST.acc = [];
+    ST.history = [];
+    ST.summary = null;
+    ST.pending = [];
+    ST.prog = null; ST.flushing = false; ST.lastFail = false;
+    renderTrip();
+    setFlash('muted', 'ปิดเที่ยวแล้ว — ยิง QR Pick List เพื่อเปิดเที่ยวใหม่');
+    loadBoard();
+    $('code').focus();
+  }
+
+  /** force=true = บังคับ flush แม้ busy (ใช้ตอนยืนยันครบเที่ยว) */
+  function flushPending(force) {
+    if (!ST.trip || !ST.pending.length) return Promise.resolve();
+    if (ST.busy && !force) return Promise.resolve();
+    if (ST.flushTimer) { clearTimeout(ST.flushTimer); ST.flushTimer = null; }
+    var batch = ST.pending.splice(0, ST.pending.length);
+    var wasBusy = ST.busy;
+    ST.busy = true;
+    ST.flushing = true; ST.lastFail = false; renderScanProg();
+    return srv('chkRecord', [TOKEN, {
+      date: $('dt').value,
+      callNo: ST.trip.callNo,
+      entries: batch,
+      keyTotals: []
+    }]).then(function (r) {
+      if (r && r.auth) { goLogin(); return; }
+      if (!r || !r.ok) throw new Error((r && r.error) || 'บันทึกไม่สำเร็จ');
+      if (r.summary) ST.summary = r.summary;
+      (r.results || []).forEach(function (x) {
+        ST.history.push({ at: '', raw: x.raw, result: 'CHK_' + x.verdict, by: '' });
+      });
+      // ถ้าเซิร์ฟเวอร์บอกยังไม่ครบ — sync acc จากผลสรุปฝั่ง server ผ่าน summary
+      renderTrip();
+    }).catch(function (e) {
+      ST.pending = batch.concat(ST.pending);
+      ST.lastFail = true;
+      setFlash('bad', e.message || String(e));
+      feedback('ERROR');
+      scanAlert('บันทึกผลสแกนไม่สำเร็จ', (e.message || String(e)) + ' — ระบบเก็บรายการไว้ จะลองส่งใหม่');
+      throw e;
+    }).then(function () {
+      if (!wasBusy || force) ST.busy = false;
+      ST.flushing = false; renderScanProg();
+    });
+  }
+
+  function scheduleFlush() {
+    if (ST.flushTimer) clearTimeout(ST.flushTimer);
+    ST.flushTimer = setTimeout(function () { flushPending(false); }, 350);
+  }
+
+  /* ===== popup แจ้งสแกนซ้ำ ===== */
+  var DUP = { ov: null, at: 0 };
+  function closeDup() {
+    if (!DUP.ov) return;
+    try { DUP.ov.remove(); } catch (e) {}
+    DUP.ov = null; $('code').value = ''; $('code').focus();
+  }
+  /* สแกนไม่ตรง: กล่องกลางจอ (ต้องกดรับทราบ; กัน Enter ท้ายบาร์โค้ดปิดทันที) */
+  function scanAlert(title, msg, raw) {
+    if (document.querySelector('.oem-mo')) return;   // มีกล่องแจ้งเตือนเปิดอยู่แล้ว ไม่ซ้อน
+    var lines = [msg];
+    if (raw) lines.push('ค่าที่สแกน: ' + raw);
+    oemAlertBox(title, lines, {
+      tone: 'bad', lockMs: 700,
+      onClose: function () { try { $('code').value = ''; $('code').focus(); } catch (e) {} }
+    });
+  }
+  function showDup(msg, raw) {
+    if (DUP.ov) closeDup();
+    var ov = el('div', 'dup-ov'), b = el('div', 'dup-box');
+    ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'สแกนซ้ำ');
+    b.appendChild(el('div', 'ic', '⚠️'));
+    b.appendChild(el('h2', '', 'สแกนซ้ำ!'));
+    b.appendChild(el('p', 'm', msg || 'รายการนี้ถูกสแกนไปแล้ว'));
+    b.appendChild(el('div', 'c', raw));
+    b.appendChild(el('p', 'h', 'ระบบไม่นับซ้ำ — ตรวจสอบว่าไม่ได้ยิงใบเดิมอีกครั้ง แล้วยิงใบถัดไปได้เลย'));
+    var ok = el('button', '', 'รับทราบ'); ok.type = 'button'; ok.addEventListener('click', closeDup);
+    b.appendChild(ok); ov.appendChild(b); document.body.appendChild(ov);
+    DUP.ov = ov; DUP.at = Date.now();
+    $('code').blur(); try { ok.focus(); } catch (e) {}
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!DUP.ov) return;
+    if (e.key === 'Escape' || e.key === 'Enter') {
+      e.preventDefault(); e.stopPropagation();
+      if (Date.now() - DUP.at > 700) closeDup();   // กัน Enter ท้ายการยิงบาร์โค้ดปิดทันที
+    }
+  }, true);
+
+  function handleCode(raw) {
+    raw = String(raw || '').trim();
+    if (DUP.ov) { $('code').value = ''; return; }   // popup เปิดอยู่ — ไม่รับสแกนจนกว่าจะรับทราบ
+    if (!raw) return;
+    // ตรวจอักษรไทย / แป้นพิมพ์ภาษาไทย
+    if (/[\u0E00-\u0E7F]/.test(raw)) {
+      setFlash('bad', 'ตรวจพบตัวอักษรไทย — สลับคีย์บอร์ดเป็น English (EN) แล้วสแกนใหม่');
+      feedback('ERROR');
+      $('code').value = '';
+      scanAlert('สแกนไม่ถูกต้อง', 'ตรวจพบตัวอักษรไทย — สลับคีย์บอร์ดเป็น English (EN) แล้วสแกนใหม่');
+      return;
+    }
+    $('code').value = '';
+
+    // ยังไม่มีเที่ยว → ต้องเป็น Pick List
+    if (!ST.trip) {
+      var p0 = ScCore.parse(raw);
+      if (p0.type !== 'PICKLIST') {
+        setFlash('bad', 'ต้องยิง QR ของ Pick List ก่อนเพื่อเปิดเที่ยว (อ่านได้: ' + p0.type + ')');
+        feedback('ERROR');
+        scanAlert('ยังไม่ได้เปิดเที่ยว', 'ต้องยิง QR ของ Pick List ก่อนเพื่อเปิดเที่ยว (อ่านได้: ' + p0.type + ')', raw);
+        return;
+      }
+      ST.busy = true;
+      setFlash('muted', 'กำลังเปิดเที่ยว ' + p0.callNo + '…');
+      srv('chkOpen', [TOKEN, { date: $('dt').value, code: raw }]).then(function (r) {
+        if (r && r.auth) { goLogin(); return; }
+        if (!r || !r.ok) throw new Error((r && r.error) || 'เปิดเที่ยวไม่สำเร็จ');
+        ST.trip = r.trip;
+        ST.acc = r.acc || [];
+        ST.history = r.history || [];
+        ST.summary = r.summary || ScCore.summarize(ST.trip, ST.acc);
+        renderTrip();
+        setFlash('ok', 'เปิดเที่ยว ' + ST.trip.callNo + ' แล้ว — เริ่มยิงป้าย / PDS');
+        feedback('OPEN');
+      }).catch(function (e) {
+        setFlash('bad', e.message || String(e));
+        feedback('ERROR');
+        scanAlert('เปิดเที่ยวไม่ได้', e.message || String(e), raw);
+      }).then(function () { ST.busy = false; });
+      return;
+    }
+
+    // มีเที่ยวแล้ว → classify ทันที
+    var p = ScCore.parse(raw);
+    var v = ScCore.classify(p, ST.trip, ST.acc);
+    var counted = (v.verdict === 'OK' || v.verdict === 'WARN');
+
+    if (counted) {
+      if (v.forOrder) p.forOrder = v.forOrder;
+      if (v.asPart) {
+        ST.acc.push({ type: 'MITSU_PART', part: v.asPart });
+      } else {
+        ST.acc.push(p);
+      }
+      ST.pending.push({ raw: raw, verdict: v.verdict, msg: v.msg });
+      scheduleFlush();
+    }
+
+    ST.summary = ScCore.summarize(ST.trip, ST.acc);
+    renderTrip();
+
+    if (v.verdict === 'OK') {
+      setFlash('ok', v.msg);
+      feedback('OK');
+    } else if (v.verdict === 'WARN' || v.verdict === 'DUP' || v.verdict === 'SKIP') {
+      setFlash('warn', v.msg);
+      feedback(v.verdict === 'WARN' ? 'WARN' : 'WARN');
+      if (v.verdict === 'DUP') { showDup(v.msg, raw); return; }
+    } else {
+      setFlash('bad', v.msg);
+      feedback('ERROR');
+      scanAlert('สแกนไม่ตรง — ' + ({ WRONG_TRIP: 'ไม่อยู่ในเที่ยวนี้', OVER: 'เกินจำนวน', UNKNOWN: 'อ่านรหัสไม่ได้/ไม่รู้จัก' }[v.verdict] || 'ตรวจสอบ'), v.msg, raw);
+      return;
+    }
+
+    // ถ้าครบแล้ว เล่นเสียง confirm soft
+    if (ST.summary.complete) {
+      setTimeout(function () { feedback('CONFIRM'); }, 280);
+    }
+    $('code').focus();
+  }
+
+  function confirmTrip() {
+    if (!ST.trip || ST.confirming) return;
+    ST.confirming = true;
+    setFlash('muted', 'กำลังบันทึกค้าง + ยืนยันครบเที่ยว…');
+    // 1) บังคับ flush รายการที่ยังไม่ขึ้นเซิร์ฟเวอร์ (บั๊กเดิม: ตั้ง busy ก่อนแล้ว flush ข้าม)
+    // 2) แล้วค่อย chkConfirmTrip อ่านจาก ScanLog จริง
+    var callNo = ST.trip.callNo;
+    flushPending(true).then(function () {
+      return srv('chkConfirmTrip', [TOKEN, { date: $('dt').value, callNo: callNo }]);
+    }).then(function (r) {
+      if (r && r.auth) { goLogin(); return; }
+      if (!r || !r.ok) throw new Error((r && r.error) || 'ยืนยันไม่สำเร็จ');
+      if (r.summary) ST.summary = r.summary;
+      renderTrip();
+      if (r.notPassed) {
+        setFlash('warn', r.message || r.notPassed);
+        feedback('WARN');
+        oemAlertBox('ยังปิดเที่ยวไม่ได้', [r.message || r.notPassed], { tone: 'warn', lockMs: 500 });
+      } else {
+        var nMark = r.markedScanned || 0;
+        setFlash('ok',
+          '✓ ปิดเที่ยว ' + callNo + ' แล้ว' +
+          (nMark ? ' · อัปเดต ' + nMark + ' รายการ Part เป็น SCANNED' : '') +
+          ' — ดูบอร์ดด้านบนว่า Order ไหนจบแล้ว แล้วเปิดเที่ยวถัดไป'
+        );
+        feedback('CONFIRM');
+        loadBoard();
+        setTimeout(function () { closeTrip(false); }, 900);
+      }
+    }).catch(function (e) {
+      setFlash('bad', e.message || String(e));
+      feedback('ERROR');
+      // ดึงสถานะจริงจากเซิร์ฟเวอร์มา sync หน้าจอ (กันขึ้นครบฝั่ง client แต่ server ยังขาด)
+      return srv('chkOpen', [TOKEN, { date: $('dt').value, code: callNo }]).then(function (r2) {
+        if (r2 && r2.ok) {
+          ST.acc = r2.acc || [];
+          ST.history = r2.history || [];
+          ST.summary = r2.summary || ScCore.summarize(ST.trip, ST.acc);
+          renderTrip();
+        }
+      }).catch(function () {});
+    }).then(function () {
+      ST.confirming = false;
+      ST.busy = false;
+      $('code').focus();
+    });
+  }
+
+  /* ===== บอร์ด / ประตู ===== */
+  function renderBoard(r) {
+    var G = $('scanGate'), B = $('scanBoard');
+    G.textContent = '';
+    B.textContent = '';
+    if (!r || !r.ok) {
+      G.appendChild(el('div', 'banner bad', (r && r.error) || 'โหลดสถานะไม่สำเร็จ'));
+      $('scanWork').classList.remove('on');
+      $('scanWork').classList.add('locked');
+      ST.gateReady = false;
+      return;
+    }
+    var g = r.gate || {};
+    ST.gateReady = !!g.ready;
+    if (!g.ready) {
+      var b = el('div', 'banner warn', 'ยังสแกนไม่ได้ — ต้องทำเอกสารจัดส่งให้ครบทุกลูกค้าที่มีงานในแผนวันนี้ก่อน');
+      var ul = el('ul');
+      ul.style.margin = '6px 0 8px 18px';
+      ul.style.fontWeight = '500';
+      (g.messages || []).forEach(function (m) { ul.appendChild(el('li', '', m)); });
+      b.appendChild(ul);
+      var a = el('a', 'btn y', 'ไปหน้าเอกสารจัดส่ง →');
+      a.href = base() + '?page=docs';
+      a.target = '_top';
+      a.style.textDecoration = 'none';
+      b.appendChild(a);
+      G.appendChild(b);
+      $('scanWork').classList.remove('on');
+      $('scanWork').classList.add('locked');
+      setFlash('warn', 'เอกสารยังไม่ครบ — ทำ Delivery Document ให้ครบก่อน แล้วกลับมาสแกน');
+    } else {
+      G.appendChild(el('div', 'banner ok', g.message || 'เอกสารครบแล้ว พร้อมสแกน'));
+      $('scanWork').classList.add('on');
+      $('scanWork').classList.remove('locked');
+      setTimeout(function () { try { $('code').focus(); } catch (e) {} }, 100);
+    }
+
+    // สรุปทั้งวัน
+    var allOrders = [], doneN = 0, partN = 0, partDone = 0;
+    (r.customers || []).forEach(function (c) {
+      if (c.skipped) return;
+      (c.orders || []).forEach(function (o) {
+        allOrders.push(o);
+        partN += o.parts || 0;
+        partDone += o.scanned || 0;
+        if (o.parts > 0 && o.scanned >= o.parts) doneN++;
+      });
+    });
+    if (allOrders.length) {
+      var guide = el('div', 'box');
+      guide.appendChild(el('h2', '', 'สรุปวันนี้'));
+      var bar = el('div', 'sum-bar');
+      var chipAll = el('span', 'sum-chip all', 'Order ทั้งหมด ' + allOrders.length);
+      var chipDone = el('span', 'sum-chip done', '✓ จบแล้ว ' + doneN + ' Order');
+      var chipTodo = el('span', 'sum-chip todo', 'เหลือ ' + (allOrders.length - doneN) + ' Order');
+      bar.appendChild(chipAll);
+      bar.appendChild(chipDone);
+      bar.appendChild(chipTodo);
+      guide.appendChild(bar);
+      var pct = partN ? Math.round(partDone * 100 / partN) : 0;
+      var pwrap = el('div', '', '');
+      pwrap.appendChild(el('div', 'sub', 'ความคืบหน้ารายการ Part: ' + partDone + ' / ' + partN + ' (' + pct + '%)'));
+      var pb = el('div', 'pbar' + (pct >= 100 ? '' : (pct > 0 ? ' partial' : ' empty')), '');
+      var pi = document.createElement('i');
+      pi.style.width = Math.min(100, pct) + '%';
+      pb.appendChild(pi);
+      pwrap.appendChild(pb);
+      guide.appendChild(pwrap);
+      if (doneN === allOrders.length && allOrders.length) {
+        guide.appendChild(el('div', 'banner ok', 'วันนี้สแกนครบทุก Order แล้ว'));
+      } else {
+        // แนะนำ Order ถัดไปที่ยังไม่จบ
+        var next = null;
+        for (var i = 0; i < allOrders.length; i++) {
+          if (!(allOrders[i].parts > 0 && allOrders[i].scanned >= allOrders[i].parts)) {
+            next = allOrders[i];
+            break;
+          }
+        }
+        if (next) {
+          var nx = el('div', 'next-box', '');
+          var callHint = '';
+          var picks = next.picks || [];
+          if (picks.length) {
+            var p0 = picks[0];
+            callHint = (p0.callNos && p0.callNos[0]) ? p0.callNos[0] : '';
+            if (p0.invoice) callHint = p0.invoice + (callHint ? ' · ' + callHint : '');
+          }
+          // สร้างด้วย DOM (ค่า Order / Call No. มาจากไฟล์ที่อัปโหลด จึงห้ามใส่ผ่าน innerHTML)
+          nx.textContent = '';
+          nx.appendChild(document.createTextNode('ถัดไป: Order '));
+          nx.appendChild(el('b', '', next.orderNo || '—'));
+          if (callHint) {
+            nx.appendChild(document.createTextNode(' — ยิง Call No. / Invoice '));
+            nx.appendChild(el('b', '', callHint));
+            nx.appendChild(document.createTextNode(' บน Pick List เพื่อเปิดเที่ยว'));
+          } else {
+            nx.appendChild(document.createTextNode(' — ยิง QR บน Pick List ของ Order นี้'));
+          }
+          guide.appendChild(nx);
+        }
+      }
+      var tip = el('p', 'sub', '');
+      tip.style.marginTop = '8px';
+      tip.textContent = 'แถวสีเขียว = Order จบแล้ว · สีเหลือง = สแกนบางส่วน · เทา = ยังไม่เริ่ม · นับเป็นรายการ Part (ยืนยันครบทีละเที่ยว Pick List)';
+      guide.appendChild(tip);
+      B.appendChild(guide);
+    }
+
+    // การ์ดลูกค้า + บอร์ดเฉพาะที่เลือก
+    ST.boardData = r;
+    var cards = $('custCards');
+    if (cards) cards.textContent = '';
+    var list = (r.customers || []).filter(function (c) { return !c.skipped; });
+    var skipped = (r.customers || []).filter(function (c) { return c.skipped; });
+
+    function custStats(c) {
+      var oc = (c.orders || []).length, od = 0, parts = 0, scanned = 0;
+      (c.orders || []).forEach(function (o) {
+        parts += o.parts || 0; scanned += o.scanned || 0;
+        if (o.parts > 0 && o.scanned >= o.parts) od++;
+      });
+      return { oc: oc, od: od, parts: parts, scanned: scanned };
+    }
+
+    // การ์ด "ทั้งหมด"
+    if (cards) {
+      var bAll = el('button', 'cbtn' + (!ST.selCust ? ' on' : ''));
+      bAll.type = 'button';
+      bAll.appendChild(el('span', 'cn', 'ทั้งหมด'));
+      bAll.appendChild(el('span', 'cm', list.length + ' ลูกค้า'));
+      var leftAll = list.reduce(function (n, c) {
+        var s = custStats(c); return n + (s.oc - s.od);
+      }, 0);
+      bAll.appendChild(el('span', 'tag' + (leftAll ? ' todo' : ''), leftAll ? ('เหลือ ' + leftAll + ' Order') : 'ครบแล้ว'));
+      bAll.onclick = function () { ST.selCust = ''; renderBoard(ST.boardData); };
+      cards.appendChild(bAll);
+
+      list.forEach(function (c) {
+        var s = custStats(c);
+        var b = el('button', 'cbtn' + (ST.selCust === c.customer ? ' on' : ''));
+        b.type = 'button';
+        b.appendChild(el('span', 'cn', c.customer));
+        b.appendChild(el('span', 'cm', s.oc + ' Order · Part ' + s.scanned + '/' + s.parts));
+        b.appendChild(el('span', 'tag' + (s.od >= s.oc && s.oc ? '' : ' todo'),
+          s.od >= s.oc && s.oc ? '✓ ครบ' : (s.od + ' / ' + s.oc + ' Order')));
+        b.onclick = function () { ST.selCust = c.customer; renderBoard(ST.boardData); };
+        cards.appendChild(b);
+      });
+      skipped.forEach(function (c) {
+        var b = el('button', 'cbtn');
+        b.type = 'button'; b.disabled = true;
+        b.appendChild(el('span', 'cn', c.customer));
+        b.appendChild(el('span', 'cm', c.skipReason || 'ข้าม'));
+        b.appendChild(el('span', 'tag skip', 'ข้าม'));
+        cards.appendChild(b);
+      });
+    }
+
+    function renderOrderTable(orders) {
+      var tw = el('div', 'tw');
+      var tbl = document.createElement('table');
+      tbl.className = 'pk';
+      var hd = document.createElement('tr');
+      ['สถานะ', 'Order', 'Dock', 'เที่ยว (Invoice · Call No.)', 'ความคืบหน้า'].forEach(function (x) {
+        hd.appendChild(el('th', '', x));
+      });
+      tbl.appendChild(hd);
+      orders.forEach(function (o) {
+        var done = o.parts > 0 && o.scanned >= o.parts;
+        var partial = !done && (o.scanned || 0) > 0;
+        var tr = document.createElement('tr');
+        tr.className = done ? 'row-done' : (partial ? 'row-partial' : '');
+        var stTd = document.createElement('td');
+        stTd.appendChild(el('span', 'st-order ' + (done ? 'DONE' : (partial ? 'PARTIAL' : 'WAIT')),
+          done ? 'จบแล้ว' : (partial ? 'บางส่วน' : 'ยังไม่เริ่ม')));
+        tr.appendChild(stTd);
+        var td = document.createElement('td');
+        td.appendChild(document.createTextNode(o.orderNo || '—'));
+        if (o.orderKey) td.appendChild(el('div', 'sub', o.orderKey));
+        tr.appendChild(td);
+        tr.appendChild(el('td', '', o.docks || '—'));
+        var pickTd = document.createElement('td');
+        var picks = o.picks || [];
+        if (!picks.length) {
+          pickTd.appendChild(document.createTextNode('— ยังไม่พบใน Pick List'));
+          var plLink = document.createElement('a');
+          plLink.className = 'sub';
+          plLink.href = base() + '?page=picklist';
+          plLink.target = '_top';
+          plLink.style.display = 'inline-block';
+          plLink.style.marginTop = '4px';
+          plLink.textContent = '→ ไปอัปโหลด Pick List';
+          pickTd.appendChild(document.createElement('br'));
+          pickTd.appendChild(plLink);
+        } else {
+          picks.forEach(function (p, i) {
+            if (i) pickTd.appendChild(document.createElement('br'));
+            var inv = p.invoice || '—';
+            var calls = (p.callNos && p.callNos.length) ? p.callNos.join(', ') : 'ยังไม่มี Call No.';
+            pickTd.appendChild(document.createTextNode(inv + ' · ' + calls));
+          });
+        }
+        if (!done && picks.length) {
+          pickTd.appendChild(el('div', 'sub', '→ ยิง Call No. นี้เพื่อเปิดเที่ยว'));
+        }
+        tr.appendChild(pickTd);
+        var s = document.createElement('td');
+        var pctR = o.parts ? Math.round((o.scanned || 0) * 100 / o.parts) : 0;
+        s.appendChild(el('div', '', (o.scanned || 0) + ' / ' + o.parts + ' รายการ Part'));
+        var pb2 = el('div', 'pbar' + (done ? '' : (partial ? ' partial' : ' empty')), '');
+        var pi2 = document.createElement('i');
+        pi2.style.width = Math.min(100, pctR) + '%';
+        pb2.appendChild(pi2);
+        s.appendChild(pb2);
+        if (done) s.appendChild(el('div', 'sub', '✓ จบ Order นี้แล้ว'));
+        else if (partial) s.appendChild(el('div', 'sub', 'เหลืออีก ' + (o.parts - o.scanned) + ' รายการ'));
+        else s.appendChild(el('div', 'sub', 'ยังไม่ได้สแกน'));
+        tr.appendChild(s);
+        tbl.appendChild(tr);
+      });
+      tw.appendChild(tbl);
+      return tw;
+    }
+
+    var showList = list.filter(function (c) {
+      return !ST.selCust || c.customer === ST.selCust;
+    });
+    if (!showList.length) {
+      B.appendChild(el('div', 'msg', 'ไม่มีลูกค้าที่เลือก'));
+      return;
+    }
+
+    showList.forEach(function (c) {
+      var box = el('div', 'board-card');
+      var head = el('div', 'row', '');
+      head.style.alignItems = 'center';
+      head.style.marginBottom = '8px';
+      var h2 = el('h2', '', c.customer);
+      h2.style.margin = '0';
+      head.appendChild(h2);
+      var st = custStats(c);
+      head.appendChild(el('span', 'sum-chip ' + (st.od === st.oc && st.oc ? 'done' : 'todo'), st.od + ' / ' + st.oc + ' Order'));
+      box.appendChild(head);
+      if (c.docs && c.docs.length) {
+        box.appendChild(el('div', 'sub', 'เอกสารที่ต้องมี: ' + c.docs.join(' + ') + (c.note ? ' · ' + c.note : '')));
+      }
+      var how = '';
+      var cu = String(c.customer || '').toUpperCase();
+      if (cu === 'TOYOTA') how = 'ยิง Part Tag (Kanban) ทีละใบ + PDS' + (c.note ? ' · ' + c.note : '');
+      else if (cu === 'MITSUBISHI') how = 'ยิง Part No. บน Part Tag + DEL ORDER หรือบาร์ Part Delivery Summary';
+      else if (cu === 'ISUZU') how = 'ยิง Order No. (EDT…/KK…) หรือเลข Delivery Note (T…)';
+      if (how) box.appendChild(el('div', 'sub', 'ตอนสแกน: ' + how));
+
+      var orders = c.orders || [];
+      if (c.groupByPlant) {
+        var plants = [], pmap = {};
+        orders.forEach(function (o) {
+          var pk = o.plantKey || 'OTHER';
+          if (!pmap[pk]) {
+            pmap[pk] = { key: pk, label: o.plant || pk, orders: [] };
+            plants.push(pmap[pk]);
+          }
+          pmap[pk].orders.push(o);
+        });
+        plants.forEach(function (pl) {
+          var doneP = 0;
+          pl.orders.forEach(function (o) {
+            if (o.parts > 0 && o.scanned >= o.parts) doneP++;
+          });
+          var ph = el('div', 'plant-h', '');
+          ph.appendChild(document.createTextNode('Plant · ' + pl.label));
+          ph.appendChild(el('span', 'meta', doneP + ' / ' + pl.orders.length + ' Order'));
+          box.appendChild(ph);
+          box.appendChild(renderOrderTable(pl.orders));
+        });
+      } else {
+        box.appendChild(renderOrderTable(orders));
+      }
+      B.appendChild(box);
+    });
+
+  }
+
+  function loadBoard() {
+    if (!$('dt').value) return;
+    var B = $('scanBoard');
+    if (B) {
+      B.textContent = '';
+      B.appendChild(el('div', 'msg', 'กำลังโหลดบอร์ด…'));
+    }
+    srv('getScanBoard', [TOKEN, { date: $('dt').value }]).then(function (r) {
+      if (r && r.auth) { goLogin(); return; }
+      renderBoard(r);
+    }).catch(function (e) {
+      renderBoard({ ok: false, error: e.message || String(e) });
+    });
+  }
+
+  /* ===== ผูกเหตุการณ์ ===== */
+  $('code').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleCode($('code').value);
+    }
+  });
+  $('btnGo').addEventListener('click', function () { handleCode($('code').value); });
+  $('btnConfirm').addEventListener('click', confirmTrip);
+  $('btnCloseTrip').addEventListener('click', function () { closeTrip(true); });
+  $('btnRefBoard').addEventListener('click', loadBoard);
+  $('dt').addEventListener('change', function () {
+    try { sessionStorage.setItem('oemDate', $('dt').value); } catch (e) {}
+    if (ST.trip) closeTrip(false);
+    loadBoard();
+  });
+
+  // วันที่เริ่มต้น
+  var q = '';
+  try { q = sessionStorage.getItem('oemDate') || ''; } catch (e) {}
+  var n = new Date();
+  $('dt').value = q || (n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate()));
+
+  srv('getAppUrl', []).then(function (u) {
+    APP_URL = u || location.href.split('?')[0];
+  }).catch(function () {}).then(function () {
+    buildSideNav('scan', USER, APP_URL);
+    loadBoard();
+    setTimeout(function () { try { $('code').focus(); } catch (e) {} }, 300);
+  });
+})();
+</script>
+</body>
+</html>

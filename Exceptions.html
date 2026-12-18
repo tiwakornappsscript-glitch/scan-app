@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOKOHAMA · Verify OEM — รายการผิดปกติ</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Shared') ?>
+  <style>
+    .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+    .bar .grow{flex:1;min-width:150px}
+    .sum{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+    .chipx{border:1px solid var(--line);border-radius:999px;padding:5px 13px;background:#fff;font-weight:600;font-size:.84rem}
+    .chipx b{font-variant-numeric:tabular-nums}
+    .chipx.hi{border-color:#fca5a5;background:#fef2f2;color:#9f1239}
+    .note{background:var(--warn-bg);border:1px solid #fcd34d;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:.9rem}
+    .note a{color:inherit;font-weight:700}
+    .card{background:#fff;border:1px solid var(--line);border-left-width:6px;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+    .card.high{border-left-color:#dc2626}.card.medium{border-left-color:#d97706}.card.low{border-left-color:#6b7280}
+    .card.acked{border-left-color:#0f766e;background:#fafdfc}
+    .hd{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:baseline;margin-bottom:6px}
+    .hd .c{font-weight:700;font-size:1rem}
+    .hd .m{color:var(--mut);font-size:.84rem}
+    .hd .tm{font-variant-numeric:tabular-nums;font-weight:600}
+    .rs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+    .bd{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:700;border-radius:999px;padding:3px 10px}
+    .bd.high{background:#fee2e2;color:#9f1239}.bd.medium{background:#fef3c7;color:#92400e}.bd.low{background:#e5e7eb;color:#374151}.bd.ok{background:#d1fae5;color:#065f46}
+    .dt{color:var(--mut);font-size:.82rem}
+    .act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+    .ackbox{margin-top:8px;display:none}
+    .ackbox.on{display:block}
+    .ackbox textarea{width:100%;min-height:62px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical}
+    .stale{color:#92400e;font-weight:600;font-size:.82rem}
+    .empty{padding:30px 12px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px;background:#fff}
+    .err{color:#b91c1c;font-size:.9rem;min-height:22px;margin:6px 0}
+    .skel{height:70px;border-radius:12px;background:linear-gradient(90deg,#eee 25%,#f6f6f6 50%,#eee 75%);background-size:200% 100%;animation:sk 1.2s infinite;margin-bottom:10px}
+    @keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+    @media (prefers-reduced-motion:reduce){.skel{animation:none}}
+    details>summary{cursor:pointer;font-weight:700;margin:16px 0 10px;padding:6px 0}
+    .btn.sm{padding:6px 12px;font-size:.84rem;min-height:0}
+  </style>
+</head>
+<body>
+  <div class="main">
+    <div class="top">
+      <div>
+        <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+        <h1>รายการผิดปกติ</h1>
+        <p class="sub">เที่ยวที่ต้องตามงาน: ไม่ผ่าน · สแกนผิด · ข้อมูลแผนไม่ครบ · ยังไม่มี Pick List · ยังสแกนไม่ครบ — กดรับทราบพร้อมหมายเหตุเมื่อจัดการแล้ว</p>
+      </div>
+    </div>
+
+    <div class="box">
+      <div class="bar">
+        <div><label class="lbl" for="dt">วันที่</label><input id="dt" type="date"></div>
+        <button type="button" class="btn" id="prev" aria-label="วันก่อนหน้า">◀</button>
+        <button type="button" class="btn" id="next" aria-label="วันถัดไป">▶</button>
+        <button type="button" class="btn" id="today">วันนี้</button>
+        <div class="grow"></div>
+        <button type="button" class="btn y" id="refresh">รีเฟรช</button>
+      </div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+
+    <div id="out" aria-live="polite"></div>
+  </div>
+
+  <script>
+  (function(){
+    'use strict';
+    var $=function(i){return document.getElementById(i)};
+    function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!==null)e.textContent=x;return e}
+    if(!TOKEN||!USER){location.href=location.href.split('?')[0];return}
+    var CAN_ACK=String(USER.role).toUpperCase()!=='VIEWER',APP_URL='',BUSY=false;
+    function srv(fn,args){return new Promise(function(ok,no){
+      var r=google.script.run.withSuccessHandler(function(x){if(window.oemAuthExpired&&oemAuthExpired(x))return;ok(x)})
+        .withFailureHandler(function(e){no(new Error((e&&e.message)||e))});r[fn].apply(r,args||[])})}
+    function pad(n){return(n<10?'0':'')+n}
+    function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+    function shift(n){var v=$('dt').value;if(!v)return;var p=v.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]+n);$('dt').value=iso(d);load()}
+    var SEV={high:['✕','สูง'],medium:['!','กลาง'],low:['…','ต่ำ']};
+
+    function badge(cls,ico,txt){var b=el('span','bd '+cls);b.appendChild(el('span','',ico));b.appendChild(document.createTextNode(txt));return b}
+
+    function card(it,acked,date){
+      var c=el('div','card '+(acked?'acked':it.sev));
+      var h=el('div','hd');h.appendChild(el('span','c',it.customer));
+      if(it.time)h.appendChild(el('span','tm',it.time));
+      var m=[it.invoice&&('Invoice '+it.invoice),it.orderNo&&('Order '+it.orderNo),it.dest].filter(Boolean).join(' · ');
+      if(m)h.appendChild(el('span','m',m));
+      c.appendChild(h);
+      var rs=el('div','rs');
+      it.reasons.forEach(function(r){var s=SEV[r.sev];var b=badge(r.sev,s[0],r.label);rs.appendChild(b)});
+      c.appendChild(rs);
+      var det=it.reasons.filter(function(r){return r.detail}).map(function(r){return r.label+': '+r.detail}).join(' | ');
+      if(det)c.appendChild(el('div','dt',det));
+      if(it.ack){
+        var a=el('div','dt');
+        a.appendChild(badge('ok','✓','รับทราบแล้ว'));
+        a.appendChild(document.createTextNode(' โดย '+(it.ack.by||'-')+' · '+(it.ack.at||'')+(it.ack.note?' — '+it.ack.note:'')));
+        c.appendChild(a);
+        if(it.ack.stale)c.appendChild(el('div','stale','⚠ มีสาเหตุใหม่เกิดขึ้นหลังรับทราบ — โปรดตรวจอีกครั้ง'));
+      }
+      if(CAN_ACK){
+        var act=el('div','act');
+        if(acked){
+          var u=el('button','btn sm','ยกเลิกรับทราบ');u.type='button';u.onclick=function(){send(it,date,null,true,u)};act.appendChild(u);
+        }else{
+          var ab=el('button','btn y sm',it.ack?'รับทราบอีกครั้ง':'รับทราบ');ab.type='button';act.appendChild(ab);
+          c.appendChild(act);
+          var box=el('div','ackbox');var ta=el('textarea');ta.maxLength=300;ta.placeholder='หมายเหตุ (เช่น ลูกค้ายืนยันแล้ว / แก้เอกสารแล้ว)';ta.setAttribute('aria-label','หมายเหตุการรับทราบ');
+          var row=el('div','act');var ok=el('button','btn y sm','ยืนยัน');ok.type='button';var cx=el('button','btn sm','ยกเลิก');cx.type='button';
+          row.appendChild(ok);row.appendChild(cx);box.appendChild(ta);box.appendChild(row);c.appendChild(box);
+          ab.onclick=function(){box.classList.add('on');ta.focus()};
+          cx.onclick=function(){box.classList.remove('on')};
+          ok.onclick=function(){send(it,date,ta.value,false,ok)};
+          return c;
+        }
+        c.appendChild(act);
+      }
+      return c;
+    }
+
+    function send(it,date,note,undo,btn){
+      if(BUSY)return;BUSY=true;btn.disabled=true;$('err').textContent='';
+      srv('ackException',[TOKEN,{date:date,customer:it.customer,key:it.key,reasons:it.reasons.map(function(r){return r.code}),note:note||'',undo:!!undo}])
+        .then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'บันทึกไม่สำเร็จ');BUSY=false;return load()})
+        .catch(function(e){BUSY=false;btn.disabled=false;$('err').textContent=e.message||String(e)});
+    }
+
+    function render(r){
+      var out=$('out');out.textContent='';
+      var s=el('div','sum');
+      var a=el('span','chipx'+(r.open.length?' hi':''));a.appendChild(document.createTextNode('ยังไม่ปิด '));a.appendChild(el('b','',r.open.length));a.appendChild(document.createTextNode(' เที่ยว'));s.appendChild(a);
+      var names={FAIL:'ผลเทียบไม่ตรง',SCAN_BAD:'สแกนผิด',INCOMPLETE:'แผนไม่ครบ',PICK_PENDING:'ยังไม่มี Pick List',SCAN_PENDING:'ยังสแกนไม่ครบ'};
+      Object.keys(r.byReason||{}).forEach(function(k){var c=el('span','chipx');c.appendChild(document.createTextNode((names[k]||k)+' '));c.appendChild(el('b','',r.byReason[k]));s.appendChild(c)});
+      var d=el('span','chipx');d.appendChild(document.createTextNode('รับทราบแล้ว '));d.appendChild(el('b','',r.done.length));s.appendChild(d);
+      var t=el('span','chipx');t.appendChild(document.createTextNode('เที่ยวทั้งหมดของวัน '));t.appendChild(el('b','',r.total));s.appendChild(t);
+      out.appendChild(s);
+
+      if(r.planMissing&&r.planMissing.length){
+        var n=el('div','note');n.appendChild(document.createTextNode('ยังไม่มีแผนของ '+r.planMissing.join(', ')+' — '));
+        var l=el('a','','ไปที่ Dashboard เพื่ออัปโหลดแผนหรือยืนยัน "ไม่มีแผน"');l.href=(APP_URL||location.href.split('?')[0])+'?page=dash';n.appendChild(l);out.appendChild(n);
+      }
+      if(!r.open.length){
+        out.appendChild(el('div','empty',r.total?'ไม่มีรายการผิดปกติที่ค้างอยู่ — เรียบร้อยดี':'วันนี้ยังไม่มีเที่ยวในแผน'));
+      }else r.open.forEach(function(it){out.appendChild(card(it,false,r.date))});
+      if(r.done.length){
+        var dt=el('details');var sm=el('summary','','รับทราบแล้ว ('+r.done.length+')');dt.appendChild(sm);
+        r.done.forEach(function(it){dt.appendChild(card(it,true,r.date))});out.appendChild(dt);
+      }
+    }
+
+    function load(){
+      $('err').textContent='';
+      var out=$('out');out.textContent='';for(var i=0;i<3;i++)out.appendChild(el('div','skel'));
+      var req={};if($('dt').value)req.date=$('dt').value;
+      return srv('getExceptions',[TOKEN,req]).then(function(r){
+        if(!r||!r.ok)throw new Error((r&&r.error)||'โหลดข้อมูลไม่สำเร็จ');
+        if(r.date)$('dt').value=r.date;render(r);
+      }).catch(function(e){out.textContent='';$('err').textContent=e.message||String(e)});
+    }
+
+    $('prev').onclick=function(){shift(-1)};$('next').onclick=function(){shift(1)};
+    $('today').onclick=function(){$('dt').value=iso(new Date());load()};
+    $('refresh').onclick=load;$('dt').addEventListener('change',load);
+    srv('getAppUrl',[]).then(function(u){APP_URL=u||location.href.split('?')[0]}).catch(function(){APP_URL=location.href.split('?')[0]})
+      .then(function(){buildSideNav('exceptions',USER,APP_URL);return load()});
+  })();
+  </script>
+</body>
+</html>

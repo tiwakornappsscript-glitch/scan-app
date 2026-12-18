@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOKOHAMA · Verify OEM — ค้นหาประวัติ</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Shared') ?>
+  <style>
+    .hq{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:12px;align-items:end}
+    @media(max-width:1000px){.hq{grid-template-columns:1fr 1fr}.hq .q{grid-column:1/-1}}
+    @media(max-width:520px){.hq{grid-template-columns:1fr}}
+    .sum{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px;font-size:.92rem}
+    .sum b{font-variant-numeric:tabular-nums}
+    .chipx{border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:#fff;font-weight:600;font-size:.82rem}
+    .wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+    table.ht{width:100%;border-collapse:collapse;font-size:.86rem;min-width:860px}
+    table.ht th,table.ht td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    table.ht th{position:sticky;top:0;background:#fafaf9;color:var(--mut);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+    table.ht td.n,table.ht th.n{text-align:right;font-variant-numeric:tabular-nums}
+    table.ht td.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82rem;word-break:break-all}
+    table.ht tr:last-child td{border-bottom:0}
+    .bd{display:inline-flex;align-items:center;gap:4px;font-size:.74rem;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}
+    .bd.PASS{background:#d1fae5;color:#065f46}.bd.FAIL{background:#fee2e2;color:#9f1239}.bd.PENDING{background:#fef3c7;color:#92400e}
+    .bd.ok{background:#d1fae5;color:#065f46}.bd.warn{background:#fef3c7;color:#92400e}.bd.bad{background:#fee2e2;color:#9f1239}.bd.info{background:#e5e7eb;color:#374151}
+    .why{color:var(--mut);font-size:.78rem;margin-top:2px}
+    .empty{padding:28px 12px;text-align:center;color:var(--mut)}
+    .note{background:var(--warn-bg);border:1px solid #fcd34d;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:.88rem}
+    .err{color:#b91c1c;font-size:.9rem;min-height:22px;margin-top:8px}
+    .skel{height:14px;border-radius:6px;background:linear-gradient(90deg,#eee 25%,#f6f6f6 50%,#eee 75%);background-size:200% 100%;animation:sk 1.2s infinite;margin:10px 0}
+    @keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+    @media (prefers-reduced-motion:reduce){.skel{animation:none}}
+    h2.sec{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <div class="main">
+    <div class="top">
+      <div>
+        <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+        <h1>ค้นหาประวัติ</h1>
+        <p class="sub">ค้นผลเทียบเอกสารและบันทึกการสแกนย้อนหลังด้วย Invoice / Order / Part / เลขเที่ยว (ช่วงไม่เกิน 62 วัน)</p>
+      </div>
+    </div>
+
+    <form class="box" id="frm" novalidate>
+      <div class="hq">
+        <div class="q"><label class="lbl" for="q">คำค้น</label><input id="q" type="text" maxlength="60" placeholder="เช่น INV-100, O-2, ABC123, C100" autocomplete="off"></div>
+        <div><label class="lbl" for="from">ตั้งแต่วันที่</label><input id="from" type="date"></div>
+        <div><label class="lbl" for="to">ถึงวันที่</label><input id="to" type="date"></div>
+        <div><label class="lbl" for="cust">ลูกค้า</label><input id="cust" type="text" maxlength="40" placeholder="ทุกราย" autocomplete="off"></div>
+        <div><label class="lbl" for="st">สถานะ</label>
+          <select id="st"><option value="ALL">ทั้งหมด</option><option value="PASS">ผ่าน</option><option value="FAIL">ไม่ผ่าน</option><option value="PENDING">รอดำเนินการ</option></select></div>
+        <div><button type="submit" class="btn y" id="go" style="width:100%">ค้นหา</button></div>
+      </div>
+      <div class="err" id="err" role="alert"></div>
+    </form>
+
+    <div id="out" aria-live="polite"></div>
+  </div>
+
+  <script>
+  (function(){
+    'use strict';
+    var $=function(i){return document.getElementById(i)};
+    function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!==null)e.textContent=x;return e}
+    if(!TOKEN||!USER){location.href=location.href.split('?')[0];return}
+    var APP_URL='',LAST=null;
+    function srv(fn,args){return new Promise(function(ok,no){
+      var r=google.script.run.withSuccessHandler(function(x){if(window.oemAuthExpired&&oemAuthExpired(x))return;ok(x)})
+        .withFailureHandler(function(e){no(new Error((e&&e.message)||e))});r[fn].apply(r,args||[])})}
+    function pad(n){return(n<10?'0':'')+n}
+    function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+
+    var BK={PASS:['✓','ผ่าน'],FAIL:['✕','ไม่ผ่าน'],PENDING:['…','รอดำเนินการ']};
+    var SC={CHK_OK:['ok','✓','ปกติ'],CHK_WARN:['warn','!','เตือน'],CHK_DUP:['warn','!','สแกนซ้ำ'],CHK_SKIP:['info','–','ข้าม'],
+      CHK_WRONG_TRIP:['bad','✕','ผิดเที่ยว'],CHK_OVER:['bad','✕','เกินจำนวน'],CHK_UNKNOWN:['bad','?','ไม่รู้จัก'],
+      CHK_KEYTOTAL:['info','Σ','รวมยอด'],CHK_OPEN:['info','▶','เปิดเช็กลิสต์']};
+    var LY={PLAN_VS_PICKLIST:'แผน↔Pick List',PLAN_VS_DOC:'แผน↔เอกสาร'};
+
+    function badge(cls,ico,txt){var b=el('span','bd '+cls);b.appendChild(el('span','',ico));b.appendChild(document.createTextNode(txt));return b}
+    function th(t,n){var h=el('th',n?'n':'',t);h.scope='col';return h}
+    function td(v,c){var d=el('td',c||'');if(v!==undefined&&v!==null)d.textContent=v;return d}
+    function qty(v){return v===null||v===undefined||v===''?'–':String(v)}
+
+    function render(r){
+      var out=$('out');out.textContent='';
+      var s=el('div','sum');
+      var a=el('span','chipx');a.appendChild(document.createTextNode('ผลเทียบ '));a.appendChild(el('b','',r.total));a.appendChild(document.createTextNode(' รายการ'));s.appendChild(a);
+      var b=el('span','chipx');b.appendChild(document.createTextNode('บันทึกสแกน '));b.appendChild(el('b','',r.scanTotal));b.appendChild(document.createTextNode(' รายการ'));s.appendChild(b);
+      if(r.rows.length){var ex=el('button','btn','ส่งออก CSV');ex.type='button';ex.onclick=exportCsv;s.appendChild(ex)}
+      out.appendChild(s);
+
+      if(r.truncated)out.appendChild(el('div','note','แสดง '+r.rows.length+' จาก '+r.total+' รายการ — ใส่คำค้นหรือกรองให้แคบลงเพื่อดูส่วนที่เหลือ'));
+      var box=el('div','box');box.appendChild(el('h2','sec','ผลเทียบเอกสาร'));
+      if(!r.rows.length){box.appendChild(el('div','empty','ไม่พบผลเทียบเอกสารที่ตรงเงื่อนไข'))}
+      else{
+        var w=el('div','wrap'),t=el('table','ht'),hd=el('thead'),hr=el('tr');
+        ['วันที่','ลูกค้า','ชั้น','เที่ยว/กลุ่ม','Invoice','Order','Part'].forEach(function(x){hr.appendChild(th(x))});
+        ['แผน','Pick','เอกสาร'].forEach(function(x){hr.appendChild(th(x,1))});
+        hr.appendChild(th('สถานะ'));hr.appendChild(th('สแกน'));hd.appendChild(hr);t.appendChild(hd);
+        var tb=el('tbody');
+        r.rows.forEach(function(x){
+          var tr=el('tr');
+          tr.appendChild(td(x.date));tr.appendChild(td(x.customer));tr.appendChild(td(LY[x.layer]||x.layer));
+          tr.appendChild(td(x.groupKey,'mono'));tr.appendChild(td(x.invoice,'mono'));tr.appendChild(td(x.orderNo,'mono'));tr.appendChild(td(x.partNo,'mono'));
+          tr.appendChild(td(qty(x.planQty),'n'));tr.appendChild(td(qty(x.pickQty),'n'));tr.appendChild(td(qty(x.docQty),'n'));
+          var c=el('td');var bk=BK[x.bucket]||BK.PENDING;c.appendChild(badge(x.bucket,bk[0],bk[1]));
+          if(x.bucket!=='PASS'){c.appendChild(el('div','why',(x.status||'')+(x.reason?' · '+x.reason:'')))}
+          tr.appendChild(c);
+          tr.appendChild(td(x.scanStatus==='SCANNED'?'✓ สแกนแล้ว':(x.scanStatus?'ยังไม่สแกน':'–')));
+          tb.appendChild(tr);
+        });
+        t.appendChild(tb);w.appendChild(t);box.appendChild(w);
+      }
+      out.appendChild(box);
+
+      var sb=el('div','box');sb.appendChild(el('h2','sec','บันทึกการสแกน'));
+      if(r.scanTruncated)sb.appendChild(el('div','note','แสดง '+r.scans.length+' จาก '+r.scanTotal+' รายการล่าสุด'));
+      if(!$('q').value.trim()){sb.appendChild(el('div','empty','ใส่คำค้นเพื่อดูบันทึกการสแกน (ค้นจากค่าที่สแกน / เลขเที่ยว / ชื่อผู้สแกน)'))}
+      else if(!r.scans.length){sb.appendChild(el('div','empty','ไม่พบบันทึกการสแกนที่ตรงคำค้น'))}
+      else{
+        var w2=el('div','wrap'),t2=el('table','ht'),h2=el('thead'),r2=el('tr');
+        ['เวลา','ลูกค้า','เที่ยว (GroupKey)','ค่าที่สแกน','ค่าที่คาดหวัง','ผล','ผู้สแกน'].forEach(function(x){r2.appendChild(th(x))});
+        h2.appendChild(r2);t2.appendChild(h2);var b2=el('tbody');
+        r.scans.forEach(function(x){
+          var tr=el('tr');tr.appendChild(td(x.at));tr.appendChild(td(x.customer));tr.appendChild(td(x.groupKey,'mono'));
+          tr.appendChild(td(x.value,'mono'));tr.appendChild(td(x.expected,'mono'));
+          var c=el('td'),m=SC[x.result]||['info','·',x.result||'–'];c.appendChild(badge(m[0],m[1],m[2]));tr.appendChild(c);
+          tr.appendChild(td(x.by));b2.appendChild(tr);
+        });
+        t2.appendChild(b2);w2.appendChild(t2);sb.appendChild(w2);
+      }
+      out.appendChild(sb);
+    }
+
+    function csvCell(v){v=String(v===null||v===undefined?'':v);if(/^[=+@]|^-[^\d.\s]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+    function exportCsv(){
+      if(!LAST||!LAST.rows.length)return;
+      var head=['วันที่','ลูกค้า','ชั้น','กลุ่ม','Invoice','Order','Dock','Part','แผน','Pick','เอกสาร','สถานะ','รายละเอียด','เหตุผล','สแกน'];
+      var lines=[head.map(csvCell).join(',')];
+      LAST.rows.forEach(function(x){lines.push([x.date,x.customer,x.layer,x.groupKey,x.invoice,x.orderNo,x.dock,x.partNo,x.planQty,x.pickQty,x.docQty,x.bucket,x.status,x.reason,x.scanStatus].map(csvCell).join(','))});
+      var blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download='history_'+$('from').value+'_'+$('to').value+'.csv';document.body.appendChild(a);a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+    }
+
+    $('frm').addEventListener('submit',function(e){
+      e.preventDefault();$('err').textContent='';
+      var req={q:$('q').value,from:$('from').value,to:$('to').value,customer:$('cust').value,status:$('st').value};
+      if(!req.from||!req.to){$('err').textContent='เลือกช่วงวันที่ให้ครบ';return}
+      $('go').disabled=true;$('go').textContent='กำลังค้น…';
+      var out=$('out');out.textContent='';for(var i=0;i<4;i++)out.appendChild(el('div','skel'));
+      srv('searchHistory',[TOKEN,req]).then(function(r){
+        if(!r||!r.ok)throw new Error((r&&r.error)||'ค้นหาไม่สำเร็จ');
+        LAST=r;render(r);
+      }).catch(function(x){out.textContent='';$('err').textContent=x.message||String(x)})
+      .then(function(){$('go').disabled=false;$('go').textContent='ค้นหา'});
+    });
+
+    var n=new Date(),f=new Date(n.getFullYear(),n.getMonth(),n.getDate()-6);
+    $('to').value=iso(n);$('from').value=iso(f);
+    srv('getAppUrl',[]).then(function(u){APP_URL=u||location.href.split('?')[0]}).catch(function(){APP_URL=location.href.split('?')[0]})
+      .then(function(){buildSideNav('history',USER,APP_URL);$('q').focus()});
+  })();
+  </script>
+</body>
+</html>

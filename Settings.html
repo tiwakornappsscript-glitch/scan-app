@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOKOHAMA · Verify OEM — ตั้งค่า</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Shared') ?>
+  <style>
+    .grp{margin-bottom:16px}
+    .row{display:grid;grid-template-columns:minmax(180px,1fr) 2fr;gap:8px 16px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+    .row:last-child{border-bottom:0}
+    @media(max-width:640px){.row{grid-template-columns:1fr}}
+    .row .nm{font-weight:600}
+    .row .hp{font-size:.8rem;color:var(--mut);margin-top:2px;font-weight:400}
+    .row.dirty .nm::after{content:" ● แก้ไขแล้ว";color:#b45309;font-size:.74rem;font-weight:700}
+    .chk{display:flex;gap:8px;flex-wrap:wrap}
+    .chk label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 13px;background:#fff;cursor:pointer;font-weight:600;font-size:.88rem;min-height:36px}
+    .chk label:has(input:checked){background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
+    .chk label:has(input:focus-visible){outline:3px solid rgba(15,118,110,.55);outline-offset:2px}
+    .chk input{accent-color:#0f766e}
+    .sw{display:flex;align-items:center;gap:10px}
+    .sw input{width:20px;height:20px;accent-color:#0f766e}
+    input[type=number]{max-width:160px}
+    .ro{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.84rem;word-break:break-all}
+    .msgs{margin:10px 0;font-size:.9rem;white-space:pre-line}
+    .msgs.err{color:#b91c1c}.msgs.ok{color:#047857;font-weight:600}
+    .foot{position:sticky;bottom:0;background:linear-gradient(180deg,rgba(244,244,242,0),#f4f4f2 30%);padding:14px 0 8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .cust{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+    .cc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+    .cc .t{font-size:.76rem;color:var(--mut);margin-top:4px}
+    .warn{background:var(--warn-bg);border:1px solid #fcd34d;border-radius:12px;padding:10px 14px;font-size:.88rem;margin-top:8px}
+    .skel{height:60px;border-radius:12px;background:#eee;margin-bottom:10px}
+  </style>
+</head>
+<body>
+  <div class="main">
+    <div class="top">
+      <div>
+        <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+        <h1>ตั้งค่าระบบ</h1>
+        <p class="sub">เฉพาะ Admin — ระบบตรวจค่าก่อนบันทึก ถ้ามีค่าใดไม่ถูกต้องจะไม่บันทึกอะไรเลย</p>
+      </div>
+    </div>
+    <div id="body"><div class="skel"></div><div class="skel"></div></div>
+    <div class="msgs" id="msg" role="alert"></div>
+    <div class="foot" id="foot" style="display:none">
+      <button type="button" class="btn y big" id="save" disabled>บันทึกการเปลี่ยนแปลง</button>
+      <button type="button" class="btn" id="reset" disabled>ยกเลิกที่แก้</button>
+      <span id="dcount" class="dt" aria-live="polite"></span>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    'use strict';
+    var $=function(i){return document.getElementById(i)};
+    function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined&&x!==null)e.textContent=x;return e}
+    function home(){location.href=(window.APP_URL||location.href.split('?')[0])+'?page=dash'}
+    if(!TOKEN||!USER){location.href=location.href.split('?')[0];return}
+    if(String(USER.role).toUpperCase()!=='ADMIN'){home();return}
+    var APP_URL='',DATA=null,FIELDS=[],CUST={};
+    var DAYS=[['1','จ.'],['2','อ.'],['3','พ.'],['4','พฤ.'],['5','ศ.'],['6','ส.'],['7','อา.']];
+    function srv(fn,args){return new Promise(function(ok,no){
+      var r=google.script.run.withSuccessHandler(function(x){if(window.oemAuthExpired&&oemAuthExpired(x))return;ok(x)})
+        .withFailureHandler(function(e){no(new Error((e&&e.message)||e))});r[fn].apply(r,args||[])})}
+    function csv(v){return String(v||'').split(',').map(function(s){return s.trim()}).filter(Boolean)}
+    function sameSet(a,b){a=a.slice().sort().join(',');b=b.slice().sort().join(',');return a===b}
+
+    function build(it,custNames){
+      var row=el('div','row'),lab=el('div','nm');lab.appendChild(document.createTextNode(it.label));
+      if(it.help)lab.appendChild(el('div','hp',it.help));
+      row.appendChild(lab);var box=el('div'),f={key:it.key,row:row,orig:it.value,get:null};
+      var idp='f_'+it.key;
+      if(it.type==='bool'){
+        var w=el('label','sw'),c=el('input');c.type='checkbox';c.id=idp;c.checked=String(it.value).toUpperCase()==='TRUE';
+        w.appendChild(c);var tx=el('span','',c.checked?'เปิด':'ปิด');w.appendChild(tx);
+        c.addEventListener('change',function(){tx.textContent=c.checked?'เปิด':'ปิด';refresh()});box.appendChild(w);
+        f.get=function(){return c.checked?'TRUE':'FALSE'};f.same=function(){return f.get()===String(it.value).toUpperCase()};f.reset=function(){c.checked=String(it.value).toUpperCase()==='TRUE';tx.textContent=c.checked?'เปิด':'ปิด'};
+        if(it.key==='ALLOW_EMBED'){box.appendChild(el('div','warn','เปิดเฉพาะเมื่อฝังระบบในเว็บอื่นจริง ๆ — การเปิดทำให้เสี่ยง clickjacking'))}
+      }else if(it.type==='int'){
+        var n=el('input');n.type='number';n.id=idp;n.min=it.min;n.max=it.max;n.step=1;n.value=it.value;n.setAttribute('aria-label',it.label);
+        n.addEventListener('input',refresh);box.appendChild(n);box.appendChild(el('div','hp','ช่วงที่ใช้ได้ '+it.min+' – '+it.max));
+        f.get=function(){return String(n.value).trim()};f.same=function(){return f.get()===String(it.value)};f.reset=function(){n.value=it.value};
+      }else if(it.type==='emails'){
+        var t=el('input');t.type='text';t.id=idp;t.value=it.value;t.placeholder='name@company.com, name2@company.com';t.setAttribute('aria-label',it.label);t.autocomplete='off';
+        t.style.width='100%';t.style.maxWidth='460px';t.addEventListener('input',refresh);box.appendChild(t);
+        f.get=function(){return String(t.value).trim()};f.same=function(){return f.get()===String(it.value).trim()};f.reset=function(){t.value=it.value};
+      }else{
+        var list=it.type==='days'?DAYS:custNames.map(function(x){return[x,x]}),sel=csv(it.value),g=el('div','chk');g.setAttribute('role','group');g.setAttribute('aria-label',it.label);
+        var inputs=[];
+        list.forEach(function(p){var l=el('label'),c=el('input');c.type='checkbox';c.value=p[0];c.checked=sel.indexOf(p[0])>=0;c.addEventListener('change',refresh);l.appendChild(c);l.appendChild(document.createTextNode(p[1]));g.appendChild(l);inputs.push(c)});
+        if(!list.length)g.appendChild(el('span','hp','ยังไม่มีลูกค้าในตาราง'));
+        box.appendChild(g);
+        f.get=function(){return inputs.filter(function(c){return c.checked}).map(function(c){return c.value})};
+        f.same=function(){return sameSet(f.get(),csv(it.value))};f.reset=function(){inputs.forEach(function(c){c.checked=csv(it.value).indexOf(c.value)>=0})};
+      }
+      row.appendChild(box);return f;
+    }
+
+    function dirtyCount(){
+      var n=0;FIELDS.forEach(function(f){var d=!f.same();f.row.classList.toggle('dirty',d);if(d)n++});
+      Object.keys(CUST).forEach(function(k){var d=CUST[k].input.checked!==CUST[k].orig;CUST[k].box.classList.toggle('dirty',d);if(d)n++});
+      return n;
+    }
+    function refresh(){var n=dirtyCount();$('save').disabled=!n;$('reset').disabled=!n;$('dcount').textContent=n?('แก้ไข '+n+' รายการ'):'';$('msg').textContent='';$('msg').className='msgs'}
+
+    function render(r){
+      DATA=r;FIELDS=[];CUST={};var body=$('body');body.textContent='';
+      var names=r.customers.map(function(c){return c.name});
+      var groups=[];r.items.forEach(function(it){if(groups.indexOf(it.group)<0)groups.push(it.group)});
+      groups.forEach(function(g){
+        var b=el('div','box grp');b.appendChild(el('h2','',g));
+        r.items.filter(function(x){return x.group===g}).forEach(function(it){var f=build(it,names);FIELDS.push(f);b.appendChild(f.row)});
+        if(g==='อีเมลสรุป'){
+          var d=r.digest||{},st=el('div','row'),sl=el('div','nm','สถานะการส่ง'),sb=el('div');
+          sb.appendChild(el('div','ro',d.scheduled?('ตั้งเวลาแล้ว — ทุกวัน '+d.hour+':00 น. · ผู้รับ '+d.recipients+' ราย'):'ยังไม่ได้ตั้งเวลา (ใส่อีเมลแล้วกดบันทึก)'));
+          var tb=el('button','btn','ส่งอีเมลทดสอบตอนนี้');tb.type='button';tb.id='testMail';tb.style.marginTop='8px';
+          tb.disabled=!d.recipients;tb.title=d.recipients?'':'ยังไม่มีผู้รับที่บันทึกไว้';
+          tb.onclick=function(){
+            if(dirtyCount()){$('msg').className='msgs err';$('msg').textContent='มีค่าที่ยังไม่บันทึก — บันทึกก่อนแล้วค่อยทดสอบ';return}
+            if(!window.confirm('ส่งอีเมลทดสอบถึงผู้รับทั้งหมดตอนนี้?'))return;
+            tb.disabled=true;tb.textContent='กำลังส่ง…';$('msg').textContent='';
+            srv('sendDigestNow',[TOKEN]).then(function(x){
+              if(!x||!x.ok)throw new Error((x&&x.error)||'ส่งไม่สำเร็จ');
+              $('msg').className='msgs ok';$('msg').textContent='ส่งอีเมลทดสอบแล้ว '+x.sent+' ราย: '+x.subject;
+            }).catch(function(e){$('msg').className='msgs err';$('msg').textContent=e.message||String(e)})
+            .then(function(){tb.textContent='ส่งอีเมลทดสอบตอนนี้';tb.disabled=!(DATA&&DATA.digest&&DATA.digest.recipients)});
+          };
+          sb.appendChild(tb);st.appendChild(sl);st.appendChild(sb);b.appendChild(st);
+        }
+        body.appendChild(b);
+      });
+      var cb=el('div','box grp');cb.appendChild(el('h2','','ลูกค้าที่เปิดใช้งาน'));
+      cb.appendChild(el('p','dt','ลูกค้าที่ปิดจะไม่ถูกนับในการตรวจ/Dashboard (ตั้งค่าเอกสารและ Parser แก้ในชีต Config)'));
+      var grid=el('div','cust');
+      r.customers.forEach(function(c){
+        var card=el('div','cc'),l=el('label','sw'),i=el('input');i.type='checkbox';i.checked=!!c.active;i.addEventListener('change',refresh);
+        l.appendChild(i);l.appendChild(el('b','',c.name));card.appendChild(l);
+        card.appendChild(el('div','t',(c.level||'')+(c.parser?' · '+c.parser:'')+(c.docTypes?' · '+c.docTypes:'')));
+        CUST[c.name]={input:i,orig:!!c.active,box:card};grid.appendChild(card);
+      });
+      cb.appendChild(grid);body.appendChild(cb);
+      var db=el('div','box grp');db.appendChild(el('h2','','ลำดับ Dock / Plant'));
+      db.appendChild(el('p','dt','ใช้เรียงรายการ Order ทุกหน้า (ลูกค้า → Dock/Plant) — ถ้าแผนมี Dock ที่ยังไม่อยู่ในนี้ ระบบจะแจ้งเตือนให้มาเพิ่ม'));
+      var dockBox=el('div');dockBox.id='dockBox';dockBox.appendChild(el('div','skel'));
+      db.appendChild(dockBox);
+      var addRow=el('div','row');addRow.style.marginTop='10px';
+      var addForm=el('div');
+      function inp(ph,w){var i=document.createElement('input');i.type='text';i.placeholder=ph;i.style.width=w||'110px';i.style.marginRight='6px';return i}
+      var iC=inp('ลูกค้า e.g. MITSUBISHI','140px'),iD=inp('Dock e.g. V141'),iP=inp('Plant e.g. D','80px'),iPl=inp('สถานที่','160px'),iS=inp('ลำดับ','70px');
+      iS.type='number';iS.min=1;iS.max=9999;
+      [iC,iD,iP,iPl,iS].forEach(function(x){addForm.appendChild(x)});
+      var addBtn=el('button','btn primary','เพิ่ม / บันทึก');addBtn.type='button';
+      addBtn.onclick=function(){
+        var payload={customer:iC.value.trim(),dock:iD.value.trim(),plant:iP.value.trim(),place:iPl.value.trim(),sort:iS.value?Number(iS.value):null,active:true};
+        if(!payload.customer||!payload.dock){$('msg').className='msgs err';$('msg').textContent='ต้องระบุลูกค้าและ Dock';return}
+        addBtn.disabled=true;addBtn.textContent='กำลังบันทึก…';$('msg').textContent='';
+        srv('saveDockMaster',[TOKEN,payload]).then(function(x){
+          if(!x||!x.ok)throw new Error((x&&x.error)||'บันทึกไม่สำเร็จ');
+          $('msg').className='msgs ok';$('msg').textContent='บันทึก Dock '+payload.customer+' '+payload.dock+(payload.plant?'/'+payload.plant:'')+' แล้ว';
+          iC.value='';iD.value='';iP.value='';iPl.value='';iS.value='';
+          renderDocks(x.rows||[]);
+        }).catch(function(e){$('msg').className='msgs err';$('msg').textContent=e.message||String(e)})
+        .then(function(){addBtn.disabled=false;addBtn.textContent='เพิ่ม / บันทึก'});
+      };
+      addForm.appendChild(addBtn);addRow.appendChild(el('div','nm','เพิ่ม Dock'));addRow.appendChild(addForm);db.appendChild(addRow);
+      body.appendChild(db);
+      function renderDocks(rows){
+        dockBox.textContent='';
+        if(!rows||!rows.length){dockBox.appendChild(el('p','dt','ยังไม่มีข้อมูล — กดโหลดหรือเพิ่มใหม่'));return}
+        var tbl=document.createElement('table');tbl.style.width='100%';tbl.style.fontSize='.85rem';tbl.style.borderCollapse='collapse';
+        var head=document.createElement('tr');
+        ['ลำดับ','ลูกค้า','Dock','Plant','สถานที่',''].forEach(function(h){
+          var th=document.createElement('th');th.textContent=h;th.style.textAlign='left';th.style.padding='4px 6px';th.style.borderBottom='1px solid var(--line)';head.appendChild(th);
+        });
+        tbl.appendChild(head);
+        rows.forEach(function(o){
+          if(o.active===false)return;
+          var tr=document.createElement('tr');
+          [o.sort,o.customer,o.dock,o.plant||'—',o.place||'—'].forEach(function(v){
+            var td=document.createElement('td');td.textContent=v;td.style.padding='4px 6px';td.style.borderBottom='1px solid var(--line)';tr.appendChild(td);
+          });
+          var tdA=document.createElement('td');tdA.style.padding='4px 6px';
+          var b=el('button','btn','ใช้ค่านี้');b.type='button';b.style.fontSize='.75rem';b.style.padding='2px 8px';
+          b.onclick=function(){iC.value=o.customer;iD.value=o.dock;iP.value=o.plant||'';iPl.value=o.place||'';iS.value=o.sort||''};
+          tdA.appendChild(b);tr.appendChild(tdA);tbl.appendChild(tr);
+        });
+        dockBox.appendChild(tbl);
+      }
+      srv('getDockMaster',[TOKEN]).then(function(x){if(x&&x.ok)renderDocks(x.rows)}).catch(function(){dockBox.textContent='โหลด DockMaster ไม่สำเร็จ'});
+      var rb=el('div','box grp');rb.appendChild(el('h2','','ค่าระดับระบบ (แก้ในชีต Config เท่านั้น)'));
+      r.readonly.forEach(function(x){var row=el('div','row');row.appendChild(el('div','nm',x.key));row.appendChild(el('div','ro',x.value||'(ว่าง)'));rb.appendChild(row)});
+      body.appendChild(rb);$('foot').style.display='';refresh();
+    }
+
+    function load(){
+      return srv('getSettings',[TOKEN]).then(function(r){if(!r||!r.ok)throw new Error((r&&r.error)||'โหลดการตั้งค่าไม่สำเร็จ');render(r)})
+        .catch(function(e){$('body').textContent='';$('msg').className='msgs err';$('msg').textContent=e.message||String(e)});
+    }
+
+    $('reset').onclick=function(){FIELDS.forEach(function(f){f.reset()});Object.keys(CUST).forEach(function(k){CUST[k].input.checked=CUST[k].orig});refresh()};
+    $('save').onclick=function(){
+      var values={},customers={};
+      FIELDS.forEach(function(f){if(!f.same())values[f.key]=f.get()});
+      Object.keys(CUST).forEach(function(k){if(CUST[k].input.checked!==CUST[k].orig)customers[k]=CUST[k].input.checked});
+      var n=Object.keys(values).length+Object.keys(customers).length;
+      if(!n)return;
+      if(!window.confirm('บันทึกการเปลี่ยนแปลง '+n+' รายการ?'))return;
+      $('save').disabled=true;$('save').textContent='กำลังบันทึก…';$('msg').textContent='';
+      srv('saveSettings',[TOKEN,{values:values,customers:customers}]).then(function(r){
+        if(!r||!r.ok)throw new Error((r&&r.error)||'บันทึกไม่สำเร็จ');
+        var ok='บันทึกแล้ว: '+(r.changed&&r.changed.length?r.changed.join(', '):'ไม่มีการเปลี่ยนแปลง')+(r.schedule?(r.schedule.scheduled?' · ตั้งเวลาส่งอีเมล '+r.schedule.hour+':00 แล้ว':' · ปิดการส่งอีเมลสรุป'):'');
+        return load().then(function(){var bad=!!r.scheduleError;$('msg').className='msgs '+(bad?'err':'ok');$('msg').textContent=bad?(ok+'\n'+r.scheduleError):ok});
+      }).catch(function(e){$('msg').className='msgs err';$('msg').textContent=e.message||String(e);$('save').disabled=false})
+      .then(function(){$('save').textContent='บันทึกการเปลี่ยนแปลง'});
+    };
+    window.addEventListener('beforeunload',function(e){if(DATA&&dirtyCount()){e.preventDefault();e.returnValue=''}});
+    srv('getAppUrl',[]).then(function(u){APP_URL=u||location.href.split('?')[0]}).catch(function(){APP_URL=location.href.split('?')[0]})
+      .then(function(){buildSideNav('settings',USER,APP_URL);return load()});
+  })();
+  </script>
+</body>
+</html>

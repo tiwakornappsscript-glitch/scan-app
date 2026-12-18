@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOKOHAMA · Verify OEM — วิธีใช้</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Shared') ?>
+  <style>
+    .hlp{max-width:860px}
+    .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0 4px;padding:0;list-style:none;counter-reset:s}
+    .flow li{counter-increment:s;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:.9rem}
+    .flow li::before{content:counter(s);display:inline-flex;width:26px;height:26px;border-radius:50%;background:#C8102E;color:#fff;font-weight:700;align-items:center;justify-content:center;margin-bottom:6px}
+    .flow b{display:block;margin-bottom:2px}
+    details.q{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}
+    details.q summary{cursor:pointer;font-weight:600;padding:12px 0}
+    details.q[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+    details.q p,details.q ul{margin:0 0 12px;font-size:.92rem;line-height:1.65}
+    details.q ul{padding-left:20px}
+    .bd{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:700;border-radius:999px;padding:2px 10px}
+    .bd.ok{background:#d1fae5;color:#065f46}.bd.bad{background:#fee2e2;color:#9f1239}.bd.wait{background:#fef3c7;color:#92400e}.bd.na{background:#e5e7eb;color:#374151}
+    table.rl{width:100%;border-collapse:collapse;font-size:.88rem}
+    table.rl th,table.rl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    table.rl th{color:var(--mut);font-size:.74rem;text-transform:uppercase}
+    .wrap{overflow-x:auto}
+  </style>
+</head>
+<body>
+  <div class="main">
+    <div class="top">
+      <div>
+        <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+        <h1>วิธีใช้งาน</h1>
+        <p class="sub">สรุปลำดับงานประจำวัน ความหมายของสถานะ และคำถามที่พบบ่อย</p>
+      </div>
+    </div>
+
+    <div class="box hlp">
+      <h2>ลำดับงานประจำวัน</h2>
+      <ol class="flow">
+        <li><b>อัปโหลดแผน (Shipping Plan)</b>เมนู "1 · แผนจัดส่ง" ทุกเช้า ถ้าวันนั้นไม่มีแผนให้กด "ไม่มีแผน" ที่ Dashboard</li>
+        <li><b>อัปโหลด Pick List</b>เมนู "2 · Pick List" ระบบเทียบกับแผน (ทะเบียนรถ, Seal, จำนวน ฯลฯ)</li>
+        <li><b>อัปโหลดเอกสารลูกค้า</b>เมนู "3 · เอกสารจัดส่ง" ระบบเทียบกับแผนตามเลข Order / Part / จำนวน</li>
+        <li><b>สแกนหน้างาน</b>เมนู "4 · สแกน Checklist" สแกนเอกสารตัวจริงเพื่อยืนยันว่าตรงกับที่เทียบไว้</li>
+      </ol>
+    </div>
+
+    <div class="box hlp">
+      <h2>ความหมายของสถานะ</h2>
+      <div class="wrap"><table class="rl">
+        <thead><tr><th scope="col">สถานะ</th><th scope="col">ความหมาย</th></tr></thead>
+        <tbody>
+          <tr><td><span class="bd ok">✓ ผ่าน</span></td><td>ข้อมูลตรงกับแผนครบทุกรายการ</td></tr>
+          <tr><td><span class="bd bad">✕ ไม่ผ่าน</span></td><td>มีรายการไม่ตรง (จำนวน, ทะเบียน, Seal, เวลาเกินที่ยอม ฯลฯ) — ดูเหตุผลในตารางแล้วแก้ที่ต้นทาง จากนั้นอัปโหลดใหม่</td></tr>
+          <tr><td><span class="bd wait">… รอดำเนินการ</span></td><td>ยังไม่มีข้อมูลให้เทียบ (เช่น ยังไม่อัปโหลด Pick List หรือเอกสาร)</td></tr>
+          <tr><td><span class="bd na">– ไม่เกี่ยวข้อง</span></td><td>ลูกค้ารายนี้ไม่มีขั้นตอนนี้ จึงไม่นับเป็นค้าง</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="hlp">
+      <details class="q"><summary>วันหยุดหรือวันที่ไม่มีแผนต้องทำอย่างไร</summary>
+        <ul><li>เปิด Dashboard เลือกวันนั้น ที่ขั้น "แผน" กด "ไม่มีแผน" ได้ทั้งวันหรือเฉพาะลูกค้า (ต้องเป็นสิทธิ์ USER ขึ้นไป)</li>
+        <li>ผิดพลาดกดยกเลิกได้ ถ้าวันนั้นมีการอัปโหลดแผนแล้ว ระบบจะไม่ให้กด "ไม่มีแผน"</li>
+        <li>Admin ตั้งวันทำงานของโรงงานและลูกค้าที่ไม่ต้องมีแผนทุกวันได้ที่เมนู "ตั้งค่า"</li></ul></details>
+      <details class="q"><summary>ตรวจเอกสารใหม่แล้ว สถานะสแกนที่ทำไปหายไหม</summary>
+        <p>ไม่หาย ถ้ารายการเดิมยังตรงกับแผนและผลเทียบเป็น "ผ่าน" ระบบจะคงสถานะ "สแกนแล้ว" ไว้ แต่ถ้าข้อมูลเปลี่ยนจนไม่ตรงหรือไม่ผ่าน ต้องสแกนยืนยันใหม่</p></details>
+      <details class="q"><summary>รายการผิดปกติคืออะไร และ "รับทราบ" ทำอะไร</summary>
+        <p>เมนู "รายการผิดปกติ" รวมเที่ยวที่ต้องตามงาน เรียงตามความรุนแรง เมื่อจัดการแล้วกด "รับทราบ" พร้อมหมายเหตุ รายการจะย้ายไปส่วน "รับทราบแล้ว" แต่ถ้าภายหลังมีสาเหตุใหม่เกิดขึ้น รายการจะกลับมาเป็น "ยังไม่ปิด" พร้อมคำเตือน</p></details>
+      <details class="q"><summary>ค้นย้อนหลังว่าใครสแกนอะไรเมื่อไรได้ไหม</summary>
+        <p>ได้ ที่เมนู "ค้นหาประวัติ" ใส่เลข Invoice / Order / Part หรือเลขเที่ยว เลือกช่วงวันที่ (ไม่เกิน 62 วัน) จะเห็นทั้งผลเทียบและบันทึกการสแกน และส่งออก CSV ได้</p></details>
+      <details class="q"><summary>สิทธิ์ผู้ใช้แต่ละระดับ</summary>
+        <ul><li><b>VIEWER</b> ดู Dashboard, รายการผิดปกติ, ค้นหาประวัติ (อ่านอย่างเดียว)</li>
+        <li><b>USER</b> อัปโหลดแผน/Pick List/เอกสาร, สแกน, กดรับทราบ, ยืนยันไม่มีแผน</li>
+        <li><b>ADMIN</b> ทุกอย่างของ USER + จัดการผู้ใช้, ตั้งค่า, บันทึกระบบ</li></ul></details>
+      <details class="q"><summary>ลืมรหัสผ่าน / เปลี่ยนรหัสผ่าน</summary>
+        <p>เปลี่ยนเองได้ที่เมนู "บัญชีของฉัน" (ต้องรู้รหัสเดิม) ถ้าลืมให้แจ้ง Admin รีเซ็ตที่เมนู "ผู้ใช้" ใส่รหัสผิดเกิน 5 ครั้งบัญชีจะถูกล็อกชั่วคราว 15 นาที</p></details>
+      <details class="q"><summary>อัปโหลดแล้วขึ้นข้อผิดพลาด ทำอย่างไร</summary>
+        <ul><li>ตรวจชนิดและขนาดไฟล์ (PDF / รูปภาพ; ขนาดสูงสุดตามที่ตั้งค่า) แล้วลองอีกครั้ง</li>
+        <li>ถ้ายังไม่ได้ ให้แจ้ง Admin พร้อมเวลาที่เกิดและชื่อไฟล์ — Admin ค้นสาเหตุได้ที่เมนู "บันทึกระบบ"</li></ul></details>
+    </div>
+  </div>
+  <script>
+  (function(){
+    'use strict';
+    if(!TOKEN||!USER){location.href=location.href.split('?')[0];return}
+    function srv(fn,args){return new Promise(function(ok,no){
+      var r=google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){no(new Error((e&&e.message)||e))});r[fn].apply(r,args||[])})}
+    srv('getAppUrl',[]).catch(function(){return location.href.split('?')[0]}).then(function(u){buildSideNav('help',USER,u||location.href.split('?')[0])});
+  })();
+  </script>
+</body>
+</html>

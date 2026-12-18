@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOKOHAMA · Verify OEM — User</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Shared') ?>
+  <style>
+    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+    @media(max-width:900px){.grid{grid-template-columns:1fr}}
+    table.ut{width:100%;border-collapse:collapse;font-size:.9rem}
+    table.ut th,table.ut td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left}
+    table.ut th{color:var(--mut);font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+    .ADMIN{background:#fef3c7;color:#92400e}
+    .USER{background:#d1fae5;color:#065f46}
+    .VIEWER{background:#e5e7eb;color:#374151}
+    .off{opacity:.45}
+    .okmsg{color:#065f46;font-size:.88rem;min-height:20px}
+    .tool{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  </style>
+</head>
+<body>
+  <div class="main">
+    <div class="top">
+      <div>
+        <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+        <h1>User</h1>
+        <p class="sub">เพิ่ม / แก้บทบาท / รีเซ็ตรหัส และเครื่องมือผู้ดูแล (เฉพาะ Admin)</p>
+      </div>
+    </div>
+
+    <!-- เครื่องมือผู้ดูแล: ทดสอบ OCR (เฉพาะ Admin) -->
+    <div class="box tool">
+      <div>
+        <h2 style="margin-bottom:4px">เครื่องมือผู้ดูแล: ทดสอบ OCR</h2>
+        <p class="hint" style="margin:0">แปลงภาพ/PDF เป็นข้อความเพื่อตรวจ Parser — regular users cannot see this menu</p>
+      </div>
+      <a class="btn y" id="lnkOcr" target="_top" style="text-decoration:none">เปิดหน้าทดสอบ OCR →</a>
+    </div>
+
+    <div class="grid">
+      <div class="box">
+        <h2>User list</h2>
+        <div id="list" class="msg">กำลังโหลด…</div>
+      </div>
+
+      <div class="box">
+        <h2>เพิ่ม / แก้ไข</h2>
+        <label class="lbl" for="uUser">Username</label>
+        <input id="uUser" type="text" autocomplete="off">
+
+        <label class="lbl" for="uName">ชื่อที่แสดง</label>
+        <input id="uName" type="text">
+
+        <label class="lbl" for="uRole">บทบาท</label>
+        <select id="uRole">
+          <option value="USER">USER</option>
+          <option value="VIEWER">VIEWER</option>
+          <option value="ADMIN">ADMIN</option>
+        </select>
+
+        <label class="lbl" for="uPass">รหัสผ่าน (ว่าง = ไม่เปลี่ยนตอนแก้)</label>
+        <input id="uPass" type="password" autocomplete="new-password">
+
+        <label class="lbl" for="uActive">สถานะ</label>
+        <select id="uActive">
+          <option value="TRUE">Active</option>
+          <option value="FALSE">Inactive</option>
+        </select>
+
+        <div class="row" style="margin-top:8px">
+          <button class="btn y" id="btnSave">บันทึก</button>
+          <button class="btn" id="btnNew">ล้างฟอร์ม</button>
+        </div>
+        <p class="okmsg" id="msg"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    'use strict';
+
+    var TOKEN = '', USER = null, APP_URL = '';
+    try {
+      TOKEN = sessionStorage.getItem('oemToken') || '';
+      USER  = JSON.parse(sessionStorage.getItem('oemUser') || 'null');
+    } catch(e) {}
+
+    function out() {
+      try { sessionStorage.clear(); } catch(e) {}
+      location.href = (window.APP_URL || location.href.split('?')[0]);
+    }
+
+    // เฉพาะ Admin เท่านั้น
+    if (!TOKEN || !USER || String(USER.role).toUpperCase() !== 'ADMIN') {
+      out();
+      return;
+    }
+
+    var $ = function(i) { return document.getElementById(i); };
+
+    function el(t, c, x) {
+      var e = document.createElement(t);
+      if (c) e.className = c;
+      if (x != null) e.textContent = x;
+      return e;
+    }
+
+    function srv(fn, args) {
+      return new Promise(function(ok, no) {
+        var r = google.script.run
+          .withSuccessHandler(function (x) { if (window.oemAuthExpired && oemAuthExpired(x)) return; ok(x); })
+          .withFailureHandler(function(e) {
+            no(new Error((e && e.message) || e));
+          });
+        r[fn].apply(r, args || []);
+      });
+    }
+
+    function inactive(u) {
+      return String(u.active).toUpperCase() === 'FALSE' || u.active === false;
+    }
+
+    function load() {
+      $('list').textContent = 'กำลังโหลด…';
+      srv('listUsers', [TOKEN]).then(function(r) {
+        if (r && r.auth) {
+          alert(r.error || 'เซสชันหมดอายุ');
+          out();
+          return;
+        }
+        if (!r || !r.ok) throw new Error((r && r.error) || 'โหลดไม่สำเร็จ');
+
+        var box = $('list');
+        box.textContent = '';
+        box.className = '';
+
+        if (!(r.users || []).length) {
+          box.appendChild(el('div', 'msg', 'ยังไม่มีผู้ใช้'));
+          return;
+        }
+
+        var t = el('table', 'ut');
+        var hd = el('tr');
+        ['Username', 'ชื่อ', 'บทบาท', 'สถานะ', ''].forEach(function(h) {
+          hd.appendChild(el('th', '', h));
+        });
+        t.appendChild(hd);
+
+        r.users.forEach(function(u) {
+          var tr = el('tr', inactive(u) ? 'off' : '');
+          tr.appendChild(el('td', '', u.username));
+          tr.appendChild(el('td', '', u.displayName || ''));
+
+          var rt = el('td');
+          rt.appendChild(el('span', 'tag ' + (u.role || ''), u.role || ''));
+          tr.appendChild(rt);
+
+          tr.appendChild(el('td', '', inactive(u) ? 'Inactive' : 'Active'));
+
+          var act = el('td');
+          var b = el('button', 'btn', 'แก้');
+          b.style.padding = '6px 10px';
+          b.style.fontSize = '.8rem';
+          b.onclick = function() {
+            $('uUser').value = u.username;
+            $('uUser').readOnly = true;
+            $('uName').value = u.displayName || '';
+            $('uRole').value = u.role || 'USER';
+            $('uPass').value = '';
+            $('uActive').value = inactive(u) ? 'FALSE' : 'TRUE';
+            $('msg').textContent = '';
+          };
+          act.appendChild(b);
+          tr.appendChild(act);
+          t.appendChild(tr);
+        });
+
+        box.appendChild(t);
+      }).catch(function(e) {
+        $('list').textContent = e.message || String(e);
+      });
+    }
+
+    // ล้างฟอร์ม
+    $('btnNew').onclick = function() {
+      $('uUser').value = '';
+      $('uUser').readOnly = false;
+      $('uName').value = '';
+      $('uRole').value = 'USER';
+      $('uPass').value = '';
+      $('uActive').value = 'TRUE';
+      $('msg').textContent = '';
+    };
+
+    // บันทึก
+    $('btnSave').onclick = function() {
+      var p = {
+        username: ($('uUser').value || '').trim(),
+        displayName: ($('uName').value || '').trim(),
+        role: $('uRole').value,
+        password: $('uPass').value || '',
+        active: $('uActive').value
+      };
+      if (!p.username) {
+        alert('กรอก Username');
+        return;
+      }
+
+      $('btnSave').disabled = true;
+      $('msg').textContent = 'กำลังบันทึก…';
+
+      srv('saveUser', [TOKEN, p]).then(function(r) {
+        if (r && r.auth) {
+          alert(r.error || 'เซสชันหมดอายุ');
+          out();
+          return;
+        }
+        if (!r || !r.ok) throw new Error((r && r.error) || 'บันทึกไม่สำเร็จ');
+        $('msg').textContent = 'บันทึกแล้ว';
+        $('btnNew').onclick();
+        load();
+      }).catch(function(e) {
+        $('msg').textContent = '';
+        alert(e.message || String(e));
+      }).then(function() {
+        $('btnSave').disabled = false;
+      });
+    };
+
+    // โหลด APP_URL แล้วสร้างเมนู + ลิงก์ OCR
+    srv('getAppUrl', []).then(function(u) {
+      APP_URL = u || location.href.split('?')[0];
+    }).catch(function() {}).then(function() {
+      if (typeof buildSideNav === 'function') { buildSideNav('users', USER, APP_URL); } else { console.error('buildSideNav missing'); }
+      $('lnkOcr').href = (window.APP_URL || location.href.split('?')[0]) + '?page=ocr';
+      load();
+    });
+  })();
+  </script>
+</body>
+</html>

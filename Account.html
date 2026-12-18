@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOKOHAMA · Verify OEM — บัญชีของฉัน</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <?!= include('Shared') ?>
+  <style>
+    .acc{max-width:560px}
+    .who-card{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+    .who-card .av{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#C8102E,#9f0d24);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.1rem}
+    .who-card .nm{font-weight:700;font-size:1.05rem}
+    .who-card .rl{font-size:.8rem;color:var(--mut);font-weight:600}
+    .pw{position:relative}
+    .pw input{padding-right:84px}
+    .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--mut);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer;padding:6px 8px;border-radius:8px}
+    .pw button:hover{background:rgba(20,20,20,.05)}
+    .fld{margin-bottom:14px}
+    .meter{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:8px}
+    .meter>i{display:block;height:100%;width:0;transition:width .2s,background .2s;background:#dc2626}
+    .meter-t{font-size:.8rem;margin-top:4px;color:var(--mut)}
+    .rules{list-style:none;margin:8px 0 0;padding:0;font-size:.82rem;color:var(--mut)}
+    .rules li::before{content:"○ ";color:var(--mut)}
+    .rules li.ok{color:#047857}.rules li.ok::before{content:"✓ ";color:#047857;font-weight:700}
+    .msg-err{color:#b91c1c;font-size:.88rem;min-height:22px;margin:4px 0 8px}
+    .msg-ok{color:#047857;font-size:.95rem;font-weight:600;padding:12px 14px;background:var(--ok-bg);border:1px solid #6ee7b7;border-radius:12px}
+    @media (prefers-reduced-motion:reduce){.meter>i{transition:none}}
+  </style>
+</head>
+<body>
+  <div class="main">
+    <div class="top">
+      <div>
+        <button type="button" class="menu-mobile" id="btnMobileMenu">☰ เมนู</button>
+        <h1>บัญชีของฉัน</h1>
+        <p class="sub">เปลี่ยนรหัสผ่านของตัวเอง (ทุกสิทธิ์ใช้ได้)</p>
+      </div>
+    </div>
+
+    <div class="box acc">
+      <div class="who-card">
+        <div class="av" id="av" aria-hidden="true">?</div>
+        <div><div class="nm" id="nm"></div><div class="rl" id="rl"></div></div>
+      </div>
+    </div>
+
+    <form class="box acc" id="frm" autocomplete="off" novalidate>
+      <h2>เปลี่ยนรหัสผ่าน</h2>
+      <div class="fld">
+        <label class="lbl" for="cur">รหัสผ่านปัจจุบัน</label>
+        <div class="pw"><input id="cur" type="password" autocomplete="current-password"><button type="button" data-t="cur" aria-label="แสดงหรือซ่อนรหัสผ่านปัจจุบัน">แสดง</button></div>
+      </div>
+      <div class="fld">
+        <label class="lbl" for="np">รหัสผ่านใหม่</label>
+        <div class="pw"><input id="np" type="password" autocomplete="new-password"><button type="button" data-t="np" aria-label="แสดงหรือซ่อนรหัสผ่านใหม่">แสดง</button></div>
+        <div class="meter" aria-hidden="true"><i id="mt"></i></div>
+        <div class="meter-t" id="mtt" aria-live="polite"></div>
+        <ul class="rules" id="rules">
+          <li data-r="len">อย่างน้อย 8 ตัวอักษร (ระบบบังคับขั้นต่ำ 6)</li>
+          <li data-r="mix">มีทั้งตัวอักษรและตัวเลข</li>
+          <li data-r="diff">ไม่ซ้ำกับรหัสเดิม และไม่ใช่ชื่อผู้ใช้</li>
+        </ul>
+      </div>
+      <div class="fld">
+        <label class="lbl" for="np2">ยืนยันรหัสผ่านใหม่</label>
+        <div class="pw"><input id="np2" type="password" autocomplete="new-password"><button type="button" data-t="np2" aria-label="แสดงหรือซ่อนช่องยืนยันรหัสผ่าน">แสดง</button></div>
+      </div>
+      <div class="msg-err" id="err" role="alert"></div>
+      <button type="submit" class="btn y big" id="go">บันทึกรหัสผ่านใหม่</button>
+    </form>
+    <div id="done" class="box acc" style="display:none"><div class="msg-ok" role="status">เปลี่ยนรหัสผ่านเรียบร้อย — กำลังพากลับไปเข้าสู่ระบบใหม่…</div></div>
+  </div>
+
+  <script>
+  (function(){
+    'use strict';
+    var $=function(i){return document.getElementById(i)};
+    if(!TOKEN||!USER){location.href=location.href.split('?')[0];return}
+    var APP_URL='';
+    function srv(fn,args){return new Promise(function(ok,no){
+      var r=google.script.run.withSuccessHandler(function(x){if(window.oemAuthExpired&&oemAuthExpired(x))return;ok(x)})
+        .withFailureHandler(function(e){no(new Error((e&&e.message)||e))});r[fn].apply(r,args||[])})}
+
+    var nm=USER.displayName||USER.username;
+    $('nm').textContent=nm;$('rl').textContent=USER.username+' · '+USER.role;
+    $('av').textContent=String(nm).trim().charAt(0).toUpperCase()||'?';
+
+    /* แสดง/ซ่อนรหัสผ่าน */
+    Array.prototype.forEach.call(document.querySelectorAll('.pw button'),function(b){
+      b.addEventListener('click',function(){
+        var i=$(b.getAttribute('data-t'));var show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'ซ่อน':'แสดง';});
+    });
+
+    /* ความแข็งแรง + เช็กลิสต์กติกา */
+    function rules(){
+      var p=$('np').value,c=$('cur').value;
+      return {
+        len:p.length>=8,
+        mix:/[A-Za-z฀-๿]/.test(p)&&/\d/.test(p),
+        diff:!!p&&p!==c&&p.toLowerCase()!==String(USER.username).toLowerCase()&&p!=='Admin@123'
+      };
+    }
+    function paint(){
+      var r=rules(),p=$('np').value,score=0;
+      if(p.length>=6)score++; if(r.len)score++; if(r.mix)score++; if(r.len&&/[^A-Za-z0-9]/.test(p))score++;
+      if(!r.diff)score=Math.min(score,1);
+      var pct=p?[10,30,55,80,100][score]:0,col=['#dc2626','#dc2626','#d97706','#0f766e','#0f766e'][score];
+      $('mt').style.width=pct+'%';$('mt').style.background=col;
+      $('mtt').textContent=p?['อ่อนมาก','อ่อน','พอใช้','ดี','แข็งแรง'][score]:'';
+      Array.prototype.forEach.call(document.querySelectorAll('#rules li'),function(li){li.className=r[li.getAttribute('data-r')]?'ok':''});
+    }
+    ['np','cur'].forEach(function(id){$(id).addEventListener('input',paint)});
+
+    $('frm').addEventListener('submit',function(e){
+      e.preventDefault();$('err').textContent='';
+      var cur=$('cur').value,np=$('np').value,np2=$('np2').value;
+      if(!cur){$('err').textContent='กรอกรหัสผ่านปัจจุบัน';$('cur').focus();return}
+      if(np.length<6){$('err').textContent='รหัสผ่านใหม่ต้องอย่างน้อย 6 ตัวอักษร';$('np').focus();return}
+      if(np!==np2){$('err').textContent='รหัสผ่านใหม่กับช่องยืนยันไม่ตรงกัน';$('np2').focus();return}
+      if(np===cur){$('err').textContent='รหัสผ่านใหม่ต้องต่างจากรหัสเดิม';$('np').focus();return}
+      $('go').disabled=true;$('go').textContent='กำลังบันทึก…';
+      srv('changePassword',[TOKEN,{currentPassword:cur,newPassword:np}]).then(function(r){
+        if(!r||!r.ok)throw new Error((r&&r.error)||'เปลี่ยนรหัสผ่านไม่สำเร็จ');
+        $('frm').style.display='none';$('done').style.display='';
+        setTimeout(function(){try{sessionStorage.clear()}catch(x){}location.href=(window.APP_URL||location.href.split('?')[0])},2200);
+      }).catch(function(x){
+        $('err').textContent=x.message||String(x);$('go').disabled=false;$('go').textContent='บันทึกรหัสผ่านใหม่';
+      });
+    });
+
+    srv('getAppUrl',[]).then(function(u){APP_URL=u||location.href.split('?')[0]}).catch(function(){APP_URL=location.href.split('?')[0]})
+      .then(function(){buildSideNav('account',USER,APP_URL)});
+  })();
+  </script>
+</body>
+</html>
